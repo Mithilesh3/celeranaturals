@@ -225,16 +225,38 @@ try {
       // when it was simply beneath the button until you scrolled.
       const unreachable = await evaluate(cdp, undefined, `(async () => {
         const out = [];
+        /*
+         * Scrolls the element to a given fraction of the viewport height and
+         * hit tests it there. A fraction rather than scrollIntoView keywords:
+         * 'start' tucks the element under the sticky header or scrolls it out
+         * of view entirely when the document is short, which reads as
+         * "covered" when it is really "not on screen".
+         */
+        const clearAt = async (el, fraction) => {
+          const docTop = el.getBoundingClientRect().top + scrollY;
+          // behavior: 'instant' because the site sets scroll-behavior: smooth
+          // globally; an animated scroll has not landed by the next frame, so
+          // the hit test ran against a stale position and reported controls as
+          // covered when they were simply still off screen.
+          window.scrollTo({ top: Math.max(0, docTop - innerHeight * fraction), behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 60));
+          const b = el.getBoundingClientRect();
+          if (b.bottom <= 0 || b.top >= innerHeight) return false;
+          const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return !top || top === el || el.contains(top);
+        };
         for (const el of document.querySelectorAll('.account-page a, .account-page button')) {
           const r0 = el.getBoundingClientRect();
           if (r0.width === 0 || r0.height === 0) continue;
-          el.scrollIntoView({ block: 'center' });
-          await new Promise((r) => requestAnimationFrame(r));
+          // Two scroll positions, not one. A control near the end of a short
+          // document cannot be centred — the scroll clamps and leaves it low
+          // in the viewport, where the floating widget lives. It is only
+          // genuinely unreachable if NO scroll position frees it.
+          if (await clearAt(el, 0.5)) continue;
+          if (await clearAt(el, 0.35)) continue;
           const b = el.getBoundingClientRect();
           const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-          if (top && top !== el && !el.contains(top)) {
-            out.push((el.textContent.trim().slice(0, 24) || el.className) + ' <- ' + (top.className || top.tagName));
-          }
+          out.push((el.textContent.trim().slice(0, 24) || el.className) + ' <- ' + ((top && top.className) || (top && top.tagName) || '?'));
         }
         window.scrollTo(0, 0);
         return out.slice(0, 5);

@@ -563,25 +563,34 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
   .home-category-heading { align-items: flex-start; }
 }
 
-@media (max-width: 520px) {
+/*
+ * Phones: two columns, not four.
+ *
+ * This block used to pack all four categories into one row below 520px. At
+ * 360px that left each tile about 80px wide, so the circles shrank to 72px
+ * and the labels clamped to 0.58rem — measured at 9px tall, with "Vitamins
+ * and Minerals" wrapping to three lines, and a 58x10px tap target on the
+ * title link. Two columns give each tile ~160px: the circle roughly doubles,
+ * the label is readable at ~0.9rem, and the whole tile is comfortably
+ * tappable. The description and the Explore link stay hidden here so the
+ * section is still a compact browse row rather than four full cards.
+ *
+ * The old <=350px rule that forced two columns back is gone — two columns is
+ * now the default for the whole phone range, so there is nothing to undo.
+ */
+@media (max-width: 560px) {
   .home-categories-wrap.home-category-circles { padding-block: 1.35rem; }
   .home-category-heading { align-items: flex-start; flex-direction: row; gap: 0.5rem; margin-bottom: 0.9rem; }
   .home-category-title-row { gap: 0.45rem; }
   .home-category-title-row .section-title { font-size: clamp(1.35rem, 6vw, 1.65rem); }
   .home-category-leaf { width: 23px; height: 23px; }
   .home-category-heading-copy > p { margin: 0.3rem 0 0 1.8rem; font-size: 0.78rem; }
-  .home-category-all-link { align-self: center; font-size: 0.74rem; white-space: nowrap; }
-  .home-category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem; overflow: visible; padding: 0.15rem 0 0.35rem; }
-  .home-category-item { scroll-snap-align: start; }
-  .home-category-image-frame { width: clamp(66px, 20vw, 84px); padding: 4px; border-width: 1.5px; }
+  .home-category-all-link { align-self: center; font-size: 0.8rem; white-space: nowrap; }
+  .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 0.75rem; overflow: visible; padding: 0.15rem 0 0.35rem; }
+  .home-category-image-frame { width: clamp(104px, 34vw, 148px); padding: 7px; border-width: 2px; }
   .home-category-image-frame img { width: 72%; height: 72%; }
-  .home-category-item h3 { min-height: 2.4em; margin-top: 0.35rem; font-size: clamp(0.58rem, 2.6vw, 0.72rem); line-height: 1.15; }
+  .home-category-item h3 { min-height: 0; margin-top: 0.5rem; font-size: clamp(0.84rem, 3.4vw, 0.95rem); line-height: 1.25; }
   .home-category-item > p, .home-category-explore { display: none; }
-}
-
-@media (max-width: 350px) {
-  .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: 0.55rem; overflow: visible; padding: 0.15rem 0 0.45rem; }
-  .home-category-image-frame { width: 68px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -734,8 +743,7 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
   margin-bottom: 2rem;
 }
 
-.store-page-heading h1,
-.about-intro-copy h1 {
+.store-page-heading h1 {
   max-width: 760px;
   margin-bottom: 0.7rem;
   font-size: clamp(2.1rem, 4.2vw, 3.4rem);
@@ -993,66 +1001,267 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
 .store-section-heading h2 { margin: 0 0 0.4rem; font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -0.03em; }
 .store-section-heading > p:last-child:not(.store-eyebrow) { margin: 0; color: var(--store-muted); }
 
-/* About */
-.about-intro-panel { display: grid; min-height: 430px; grid-template-columns: 1fr 0.95fr; overflow: hidden; border: 1px solid var(--store-line); border-radius: 24px; background: var(--surface-card); box-shadow: var(--shadow-card); }
-.about-intro-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(1.6rem, 5vw, 4.4rem); }
-.about-intro-copy h1 { max-width: 560px; }
-.about-intro-copy > p:not(.store-eyebrow) { max-width: 570px; margin-bottom: 1.4rem; color: var(--store-muted); font-size: 1rem; line-height: 1.7; }
-.about-intro-visual { min-height: 360px; background: #e8f2e8; }
-.about-intro-visual img { width: 100%; height: 100%; min-height: 360px; object-fit: cover; }
-.about-range-section { padding: clamp(3rem, 6vw, 5rem) 0; }
-.about-category-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.about-category-card { overflow: hidden; border: 1px solid var(--store-line); border-radius: 16px; background: var(--surface-card); box-shadow: var(--shadow-card); text-decoration: none; transition: transform 160ms ease, box-shadow 160ms ease; }
-.about-category-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-card-hover); }
-.about-category-card > img { width: 100%; height: 142px; padding: 0.8rem; object-fit: contain; background: var(--surface-canvas); }
-.about-category-card > div { padding: 0.9rem; }
-.about-category-card span { color: var(--store-ink); font-weight: 750; }
-.about-category-card p { min-height: 3.8em; margin: 0.45rem 0 0.7rem; color: var(--store-muted); font-size: 0.8rem; line-height: 1.5; }
-.about-category-card strong { color: var(--store-green); font-size: 0.78rem; }
-.about-story-panel { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(1.5rem, 5vw, 4rem); padding: clamp(1.4rem, 4vw, 3rem); border: 1px solid var(--store-line); border-radius: 22px; background: var(--surface-card); }
-.about-story-image { height: 340px; overflow: hidden; border-radius: 16px; background: #eef5ef; }
-.about-story-image img { width: 100%; height: 100%; object-fit: cover; }
-.about-story-panel h2 { margin-bottom: 0.7rem; font-size: clamp(1.6rem, 3vw, 2.25rem); letter-spacing: -0.03em; line-height: 1.15; }
-.about-story-panel > div > p:not(.store-eyebrow) { color: var(--store-muted); line-height: 1.65; }
-.about-value-list { display: grid; gap: 0.9rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
-.about-value-list li { display: flex; gap: 0.75rem; }
-.about-value-list li > span { display: grid; flex: 0 0 28px; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--store-green-soft); color: var(--store-green); font-weight: 800; }
-.about-value-list strong { font-size: 0.9rem; }
-.about-value-list p { margin: 0.15rem 0 0; color: var(--store-muted); font-size: 0.82rem; line-height: 1.5; }
-.about-contact-cta { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; margin-top: 2.4rem; padding: clamp(1.4rem, 4vw, 2.5rem); border-radius: 20px; background: linear-gradient(120deg, #145b3a, #236d47); color: #fff; }
-.about-contact-cta .store-eyebrow,.about-contact-cta h2,.about-contact-cta p { color: #fff !important; }
-.about-contact-cta h2 { margin-bottom: 0.35rem; font-size: clamp(1.35rem, 3vw, 1.9rem); }
-.about-contact-cta p:not(.store-eyebrow) { margin: 0; color: #dcebe0 !important; }
-.about-contact-cta .store-button { flex: 0 0 auto; }
+/* ==========================================================================
+   About page
+   --------------------------------------------------------------------------
+   Editorial single-column flow: one content band, sections separated by
+   hairline rules rather than stacked in cards, so the page reads top to bottom
+   instead of as a grid of tiles.
+
+   Class names are namespaced `ab-` on purpose: main.css still carries the
+   legacy `.about-*` rules from the old static about.html, and reusing those
+   names would inherit its serif headings and cool-grey palette.
+   ========================================================================== */
+
+.ab-page {
+  /* One rhythm value drives every section gap, so the vertical spacing stays
+     consistent from the hero down to the CTA. */
+  --ab-gap: clamp(2.5rem, 5.5vw, 4.75rem);
+}
+
+.ab-section { padding-block: var(--ab-gap); border-top: 1px solid var(--border-hairline); }
+.ab-section__head { margin-bottom: clamp(1.4rem, 2.6vw, 2rem); }
+.ab-section__head h2 { margin: 0 0 0.55rem; font-size: clamp(1.55rem, 2.9vw, 2.15rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.14; }
+.ab-section__lede { max-width: 62ch; margin: 0; color: var(--store-muted); font-size: 0.96rem; line-height: 1.68; }
+.ab-section__head--row { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; }
+
+/* Monospace, tabular treatment for every identifier on the page, so licence
+   and registration numbers are read digit by digit rather than as words. */
+.ab-mono { font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; letter-spacing: 0.03em; overflow-wrap: anywhere; }
+
+/* Section A — brand introduction ------------------------------------------ */
+.ab-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr); align-items: center; gap: clamp(1.75rem, 4.5vw, 3.75rem); padding-bottom: var(--ab-gap); }
+.ab-hero__copy h1 { margin: 0 0 1rem; font-size: clamp(2.05rem, 4.2vw, 3.3rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1.06; }
+.ab-hero__lede { max-width: 56ch; margin: 0 0 1.75rem; color: var(--store-muted); font-size: clamp(0.96rem, 1.05vw, 1.06rem); line-height: 1.72; }
+.ab-hero__actions { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.ab-hero__actions .store-button { min-width: 190px; }
+.ab-hero__media { overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 20px; background: var(--surface-tinted); box-shadow: var(--shadow-card); }
+/* 3:2 is the native ratio of both pharmacy photographs (2200x1469), so the
+   frame shows the full image with no meaningful crop at any width. */
+.ab-hero__media img,
+.ab-approach__media img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+
+/* Section B — company at a glance ----------------------------------------- */
+/* A 1px grid gap over a hairline-coloured background draws the dividers, so
+   the separators stay correct however many columns the grid wraps to. */
+.ab-glance__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--border-hairline); box-shadow: var(--shadow-card); }
+.ab-glance__item { padding: clamp(1rem, 2vw, 1.4rem); background: var(--surface-card); }
+.ab-glance__item dt { margin-bottom: 0.45rem; color: var(--store-muted); font-size: 0.7rem; font-weight: 750; letter-spacing: 0.1em; line-height: 1.4; text-transform: uppercase; }
+.ab-glance__item dd { margin: 0; color: var(--brand-ink); font-size: 0.98rem; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.ab-glance__item dd.ab-mono { font-size: 0.85rem; font-weight: 650; }
+
+/* Section C — registrations & compliance ---------------------------------- */
+.ab-compliance__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.85rem, 1.7vw, 1.2rem); }
+.ab-cred-group { padding: clamp(1.05rem, 2vw, 1.5rem); border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--surface-card); box-shadow: var(--shadow-card); }
+.ab-cred-group--wide { grid-column: 1 / -1; }
+.ab-cred-group__title { margin: 0 0 0.95rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--border-hairline); color: var(--brand-ink); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; }
+.ab-cred-list { display: grid; gap: 0.9rem; margin: 0; }
+.ab-cred-row { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); align-items: baseline; gap: 0.3rem 1.25rem; }
+.ab-cred-row dt { color: var(--store-muted); font-size: 0.82rem; font-weight: 650; line-height: 1.55; }
+.ab-cred-row dd { display: grid; justify-items: start; gap: 0.35rem; margin: 0; min-width: 0; color: var(--store-ink); font-size: 0.89rem; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
+.ab-cred-line { font-weight: 550; }
+.ab-cred-code { padding: 0.22rem 0.55rem; border: 1px solid #dcebe1; border-radius: 7px; background: var(--surface-tinted); color: var(--brand-ink); font-size: 0.85rem; font-weight: 700; }
+/* "Main Products" is a comma-separated list in the source; set as chips it
+   stays scannable without altering a single value. */
+/* The full-width group holds one long value; a label column would strand it in
+   the right-hand 60%, so its row stacks instead. */
+.ab-cred-group--wide .ab-cred-row { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.ab-cred-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.ab-cred-chips li { padding: 0.26rem 0.68rem; border: 1px solid var(--border-hairline); border-radius: 999px; background: var(--surface-canvas); color: var(--store-ink); font-size: 0.79rem; font-weight: 650; }
+.ab-compliance__note { max-width: 88ch; margin: clamp(1.1rem, 2vw, 1.5rem) 0 0; color: var(--store-muted); font-size: 0.79rem; line-height: 1.7; }
+
+/* Section D — product range ------------------------------------------------ */
+.ab-range__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.75rem, 1.6vw, 1.15rem); }
+.ab-range-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--surface-card); box-shadow: var(--shadow-card); text-decoration: none; transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease; }
+.ab-range-card:hover { transform: translateY(-3px); border-color: #c4ddc9; box-shadow: var(--shadow-card-hover); }
+/* Fixed ratio plus object-fit: contain means every cut-out sits on the same
+   baseline and none of the packshots is cropped. */
+.ab-range-card__media { display: grid; aspect-ratio: 4 / 3; place-items: center; padding: clamp(0.8rem, 1.6vw, 1.15rem); border-bottom: 1px solid var(--border-hairline); background: linear-gradient(180deg, var(--surface-tinted), #f7faf6); }
+.ab-range-card__media img { width: 100%; height: 100%; object-fit: contain; }
+.ab-range-card__body { display: flex; flex: 1; flex-direction: column; padding: clamp(0.85rem, 1.6vw, 1.05rem); }
+.ab-range-card__name { color: var(--brand-ink); font-size: 0.98rem; font-weight: 750; letter-spacing: -0.01em; line-height: 1.3; }
+.ab-range-card__copy { flex: 1; margin: 0.4rem 0 0.85rem; color: var(--store-muted); font-size: 0.83rem; line-height: 1.55; }
+.ab-range-card__cta { color: var(--store-green); font-size: 0.81rem; font-weight: 750; }
+.ab-range-card:hover .ab-range-card__cta { color: var(--store-green-dark); }
+
+/* Section E — our approach ------------------------------------------------- */
+.ab-approach { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); align-items: center; gap: clamp(1.6rem, 4vw, 3.5rem); }
+.ab-approach__media { overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 20px; background: var(--surface-tinted); }
+.ab-approach__copy h2 { margin: 0 0 0.6rem; font-size: clamp(1.55rem, 2.9vw, 2.15rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.14; }
+.ab-approach__list { display: grid; gap: 1.1rem; margin: clamp(1.3rem, 2.5vw, 1.8rem) 0 0; padding: 0; list-style: none; }
+.ab-approach__list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.95rem; padding-top: 1.1rem; border-top: 1px solid var(--border-hairline); }
+.ab-approach__list li:first-child { padding-top: 0; border-top: 0; }
+.ab-approach__num { color: var(--store-green); font-size: 0.76rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1.75; }
+.ab-approach__text { display: grid; gap: 0.25rem; }
+.ab-approach__text strong { color: var(--brand-ink); font-size: 0.96rem; font-weight: 750; }
+.ab-approach__text span { color: var(--store-muted); font-size: 0.86rem; line-height: 1.62; }
+
+/* Section F — contact CTA -------------------------------------------------- */
+.ab-cta { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-top: var(--ab-gap); padding: clamp(1.5rem, 3.5vw, 2.75rem); border-radius: 22px; background: linear-gradient(118deg, #0d432c 0%, #145b3a 50%, #1f6d46 100%); color: #fff; }
+.ab-cta .store-eyebrow { color: #a9d9bc !important; }
+.ab-cta h2 { margin: 0 0 0.4rem; color: #fff; font-size: clamp(1.4rem, 2.8vw, 2rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.18; }
+.ab-cta p:not(.store-eyebrow) { max-width: 54ch; margin: 0; color: #d8e9de; font-size: 0.95rem; line-height: 1.62; }
+.ab-cta .store-button { flex: 0 0 auto; min-width: 190px; }
+.ab-cta .store-button:focus-visible { outline-color: #bfe6cd; }
+
+/* About — responsive ------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .ab-glance__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Three up keeps the card width close to the desktop one; dropping straight
+     to two at 1024 would blow the packshots up to nearly 450px. */
+  .ab-range__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 820px) {
+  .ab-range__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .ab-hero,
+  .ab-approach { grid-template-columns: minmax(0, 1fr); }
+  /* Stacked, the section link becomes a standalone control, so give it a
+     44px-tall hit area instead of leaving it at text height. */
+  .ab-section__head--row .store-text-link { display: inline-flex; min-height: 44px; align-items: center; }
+  /* Photograph first on narrow screens would push the headline below the
+     fold, so the copy leads and the image follows in both panels. */
+  .ab-approach__media { order: 2; }
+  .ab-compliance__groups { grid-template-columns: minmax(0, 1fr); }
+  .ab-section__head--row { align-items: flex-start; flex-direction: column; gap: 0.8rem; }
+}
+
+@media (max-width: 760px) {
+  .ab-cta { align-items: flex-start; flex-direction: column; gap: 1.2rem; border-radius: 18px; }
+  .ab-cta .store-button { width: 100%; }
+}
+
+@media (max-width: 560px) {
+  .ab-page { --ab-gap: 2.2rem; }
+  .ab-hero__media,
+  .ab-approach__media { border-radius: 16px; }
+  .ab-hero__actions { width: 100%; }
+  .ab-hero__actions .store-button { flex: 1 1 100%; min-width: 0; }
+  .ab-glance__grid { grid-template-columns: minmax(0, 1fr); }
+  .ab-cred-group { padding: 1rem; border-radius: 14px; }
+  /* Label above value: a two-column row is unreadable at this width. */
+  .ab-cred-row { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .ab-cred-row dt { font-size: 0.7rem; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; }
+  .ab-range__grid { gap: 0.65rem; }
+  .ab-range-card__copy { margin-bottom: 0.7rem; font-size: 0.78rem; }
+}
 
 /* Contact and account */
-.contact-heading { margin-bottom: 1.4rem; }
-.contact-layout { display: grid; grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.2fr); align-items: start; gap: 1.25rem; }
-.contact-details-card,
-.contact-form-card,
-.account-card { min-width: 0; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--store-line); border-radius: 18px; background: var(--surface-card); box-shadow: var(--shadow-card); }
-.contact-details-card h2,
-.contact-form-card h2 { margin-bottom: 1rem; font-size: 1.4rem; letter-spacing: -0.02em; }
-.contact-details-list { display: grid; gap: 0; margin: 0; }
-.contact-details-list > div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 0.6rem; padding: 0.8rem 0; border-bottom: 1px solid var(--border-hairline); }
-.contact-details-list dt { color: var(--store-muted); font-size: 0.8rem; font-weight: 650; }
-.contact-details-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--store-ink); font-size: 0.86rem; line-height: 1.5; }
-.contact-details-list a { color: var(--store-green) !important; font-weight: 700; }
-.contact-delivery-note { margin-top: 1rem; padding: 0.9rem; border-radius: 12px; background: var(--surface-tinted); }
-.contact-delivery-note strong { font-size: 0.85rem; }
-.contact-delivery-note p { margin: 0.3rem 0 0; color: var(--store-muted); font-size: 0.8rem; line-height: 1.55; }
-.contact-form-note { margin: -0.35rem 0 1.1rem; padding: 0.7rem 0.8rem; border-left: 3px solid #8db594; background: var(--surface-tinted); color: var(--store-muted); font-size: 0.8rem; line-height: 1.5; }
-.contact-fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
-.contact-fields-grid label,
-.account-form label { display: grid; gap: 0.38rem; color: #3d5346; font-size: 0.82rem; font-weight: 700; }
-.contact-fields-grid label span { color: #8a968e; font-weight: 500; }
-.contact-fields-grid input,
-.contact-fields-grid textarea,
-.account-form input { width: 100%; min-width: 0; min-height: 44px; padding: 0.65rem 0.75rem; border: 1px solid var(--border-hairline); border-radius: 9px; background: #fbfdfb; color: var(--store-ink); }
-.contact-fields-grid textarea { min-height: 130px; resize: vertical; }
-.contact-message-field { grid-column: 1 / -1; }
-.contact-form-card form > .store-button { margin-top: 0.9rem; }
-.contact-submit-notice { margin: 0.8rem 0 0 !important; color: var(--store-green); font-size: 0.84rem; }
+/* Contact page --------------------------------------------------------------
+   The enquiry form and its two-column layout are gone. Everything that served
+   only the form — .contact-layout, .contact-details-card, .contact-form-card,
+   .contact-form-note, .contact-fields-grid, .contact-message-field,
+   .contact-submit-notice, .contact-details-list, .contact-delivery-note — was
+   removed with it, along with .account-form and .account-card which shared
+   those declarations and are referenced nowhere in the codebase.
+
+   The page is now a full-width card grid: four detail cards over two wider
+   panels, so the content uses the container instead of a narrow 0.8fr column.
+--------------------------------------------------------------------------- */
+.contact-heading { margin-bottom: 1.5rem; }
+
+/* Clearance for the fixed WhatsApp widget, so the page can always be scrolled
+   until the bubble sits over empty space rather than resting on the last
+   panel — the same reason .account-page reserves room at its foot. Sized to
+   the widget (56px) plus its inset, not more: this page is short and extra
+   padding reads as an empty band above the footer. */
+.contact-page { padding-bottom: 72px; }
+
+.contact-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.contact-card,
+.contact-panel {
+  min-width: 0;
+  padding: clamp(1.1rem, 2.2vw, 1.5rem);
+  border: 1px solid var(--store-line);
+  border-radius: 16px;
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+.contact-card__icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 0.85rem;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--surface-tinted);
+  color: var(--store-green);
+}
+
+.contact-card__icon svg { width: 21px; height: 21px; }
+
+.contact-card__label {
+  margin: 0 0 0.3rem;
+  color: var(--store-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* overflow-wrap so a long email cannot push the card wider than its track. */
+.contact-card__value {
+  display: block;
+  margin: 0;
+  color: var(--store-ink);
+  font-size: 0.97rem;
+  font-weight: 750;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+a.contact-card__value { color: var(--store-green-dark) !important; text-decoration: none; }
+a.contact-card__value:hover { color: var(--store-green) !important; text-decoration: underline; }
+a.contact-card__value:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.32); outline-offset: 3px; border-radius: 4px; }
+
+.contact-card__hint {
+  margin: 0.4rem 0 0;
+  color: var(--store-muted);
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+
+/* Two wider panels under the card row: the office address needs more
+   horizontal room than a quarter-width card gives it. */
+.contact-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+}
+
+.contact-panel { display: flex; align-items: flex-start; gap: 0.9rem; }
+.contact-panel > div { min-width: 0; }
+.contact-panel .contact-card__icon { flex: 0 0 40px; margin-bottom: 0; }
+
+.contact-panel__title {
+  margin: 0 0 0.4rem;
+  color: var(--brand-ink);
+  font-size: 1.02rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.contact-panel__address {
+  margin: 0;
+  color: var(--store-ink);
+  font-size: 0.9rem;
+  font-style: normal;
+  line-height: 1.55;
+}
+
+.contact-panel__note { margin: 0.35rem 0 0; color: var(--store-muted); font-size: 0.79rem; }
+.contact-panel__body { margin: 0; color: var(--store-ink); font-size: 0.9rem; line-height: 1.6; }
+.contact-panel--shipping { background: var(--surface-tinted); }
 
 .account-layout { display: grid; max-width: 1000px; grid-template-columns: minmax(0, 0.85fr) minmax(360px, 1fr); align-items: stretch; gap: 1.2rem; margin: 0 auto; }
 .account-info-panel { display: flex; flex-direction: column; align-items: flex-start; padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: 18px; background: linear-gradient(145deg, #124e33, #216c46); color: #fff; }
@@ -1222,47 +1431,6 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
 .order-address { margin: 0 0 1rem; color: var(--store-ink); font-size: 0.88rem; font-style: normal; line-height: 1.65; }
 .order-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
 
-/* About: registrations & certifications ------------------------------------ */
-.credentials-section { margin-top: clamp(2rem, 5vw, 3rem); padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid var(--border-hairline); border-radius: 18px; background: linear-gradient(180deg, var(--surface-tinted), var(--surface-card) 60%); }
-.credentials-section .store-section-heading { margin-bottom: 1.25rem; }
-.credentials-section .store-section-heading h2 { margin: 0.15rem 0 0.35rem; color: var(--brand-ink); }
-/* Wide enough that the subtitle does not break mid-phrase on desktop. */
-.credentials-section .store-section-heading p { max-width: 78ch; margin: 0; color: var(--store-muted); font-size: 0.88rem; line-height: 1.6; }
-
-/* Label/value table mirroring the official credentials page, field for field.
-   Striped rows and a hairline divider keep it scannable; the registration
-   numbers are set as highlighted monospace tokens so they stand out. */
-.credential-table { display: grid; margin: 0 0 1.1rem; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--surface-card); box-shadow: var(--shadow-card); }
-.credential-row { display: grid; grid-template-columns: minmax(170px, 260px) minmax(0, 1fr); align-items: start; gap: 0 1.25rem; padding: 0.85rem 1.1rem; border-bottom: 1px solid var(--border-hairline); }
-.credential-row:last-child { border-bottom: 0; }
-.credential-row:nth-child(odd) { background: #f7faf7; }
-.credential-row dt { color: var(--brand-ink); font-size: 0.82rem; font-weight: 750; line-height: 1.5; }
-.credential-row dd { display: grid; gap: 0.4rem; justify-items: start; margin: 0; min-width: 0; color: var(--store-ink); font-size: 0.88rem; line-height: 1.55; overflow-wrap: anywhere; }
-.credential-line { color: var(--store-ink); }
-.credential-code {
-  display: inline-block;
-  padding: 0.3rem 0.6rem;
-  border: 1px solid #dcebe1;
-  border-radius: 7px;
-  background: var(--surface-tinted);
-  color: var(--brand-ink);
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
-  font-size: 0.88rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  overflow-wrap: anywhere;
-}
-
-.credential-note { margin: 0; padding-top: 0.95rem; border-top: 1px solid var(--border-hairline); color: var(--store-muted); font-size: 0.78rem; line-height: 1.65; }
-
-@media (max-width: 640px) {
-  .credentials-section { padding: 1.1rem 0.95rem; border-radius: 14px; }
-  /* Stack label above value; a two-column table is unreadable this narrow. */
-  .credential-row { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; padding: 0.8rem 0.9rem; }
-  .credential-row dt { font-size: 0.74rem; letter-spacing: 0.04em; text-transform: uppercase; }
-}
-
 /* Newsletter -------------------------------------------------------------- */
 .newsletter-status { margin: 0.6rem 0 0; min-height: 1.25em; font-size: 0.82rem; line-height: 1.45; }
 .newsletter-status.is-done { color: #bdf0cf; font-weight: 650; }
@@ -1296,6 +1464,17 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
     right: 14px;
     bottom: calc(14px + env(safe-area-inset-bottom));
   }
+
+  /* Matches the 48px button at a 14px inset: 14 + 48 + 8. The subtitle is
+     dropped here so the bubble stays one short line on a 360px screen
+     instead of growing tall enough to cover the page behind it. */
+  .whatsapp-bubble {
+    right: 70px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 70px - 12px);
+  }
+
+  .whatsapp-bubble__sub { display: none; }
 }
 
 /* Touch tap targets ---------------------------------------------------------
@@ -1316,6 +1495,29 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
   .panel__link,
   .auth-linkish,
   .account-signout__link { min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* Homepage text links measured under the floor: the category tile titles
+     were 58x10px, "View all categories" 113x17px, and the footer link column
+     21px per row. Padding grows the hit area only; the type size, colour and
+     layout are untouched. */
+  .home-category-item h3 a,
+  .home-category-all-link,
+  .section-link,
+  footer.site-footer .footer-grid a { display: inline-flex; min-height: 44px; align-items: center; }
+
+  /* min-height only, deliberately no `display`: this link is set to
+     display: none in the <=560px block above, and re-declaring display here
+     would resurrect it on phones, where the compact category row is meant to
+     be just a circle and a label. */
+  .home-category-explore { min-height: 44px; }
+
+  /* The tile title is centred under its circle, so it has to stay centred
+     when it becomes a flex box. */
+  .home-category-item h3 a { justify-content: center; }
+
+  /* The support bubble's own two controls: measured 34px and 32x34. */
+  .whatsapp-bubble__link { min-height: 44px; }
+  .whatsapp-bubble__close { min-width: 44px; min-height: 44px; }
 }
 
 /* Hash targets must clear the sticky header. Without this, /account#acc-profile
@@ -1334,18 +1536,32 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
    fills the page instead of leaving a dead left margin. */
 .account-page .store-container { width: min(1280px, calc(100% - 48px)); max-width: 1280px; }
 
-/*
- * Clearance for the fixed WhatsApp button (48px plus its offset).
- *
- * Not cosmetic: on the Overview tab the Saved addresses card lands in the
- * right column, and at 768px and 1024px its "Add address" button sat exactly
- * under the floating button — elementFromPoint confirmed the button, not the
- * link, was on top, so the control could not be clicked. With the page too
- * short to scroll, there was no way to move it out from under. The extra
- * bottom space makes the page scrollable past its last control at every
- * width, which is also what keeps Sign out reachable on phones.
- */
-.account-page { padding-bottom: 76px; }
+/* ---------------------------------------------------------------------------
+   Account dashboard rhythm
+   ---------------------------------------------------------------------------
+   Top padding: .store-page applies clamp(2.3rem, 5vw, 4.4rem), which resolves
+   to 70px at 1440. That reads as a deliberate hero gap on a marketing page,
+   but on a dashboard it is just dead space above the breadcrumb — measured,
+   the tab bar did not begin until y=392 with the navbar ending at y=113, so
+   279px of a 900px viewport was consumed before any card. Overridden here
+   only; .store-page keeps its generous spacing for shop, product and cart.
+
+   Bottom padding is clearance for the fixed WhatsApp button (48px plus its
+   offset). Not cosmetic: on Overview the Saved addresses card lands in the
+   right column, and at 768px and 1024px its "Add address" button sat exactly
+   under the floating button — elementFromPoint confirmed the button, not the
+   link, was on top. The page must stay scrollable past its last control so
+   anything underneath can be moved out from under it.
+--------------------------------------------------------------------------- */
+.account-page {
+  padding-top: clamp(1.1rem, 1.9vw, 1.75rem);
+  padding-bottom: 48px;
+}
+
+/* One rhythm for the page header, instead of each element bringing its own
+   margin from the shared storefront rules. */
+.account-page .store-breadcrumb { margin-bottom: 0.7rem; }
+.account-page .page-head { margin-bottom: 0.95rem; }
 
 .account-welcome { display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1.1rem; padding: 0.9rem 1.1rem; border: 1px solid var(--border-hairline); border-radius: 14px; background: linear-gradient(110deg, var(--surface-tinted), var(--surface-card) 78%); }
 .account-welcome__avatar { display: grid; width: 46px; height: 46px; flex: 0 0 46px; place-items: center; border-radius: 50%; background: var(--brand-ink); color: #fff; font-size: 1.15rem; font-weight: 750; }
@@ -1355,7 +1571,10 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
 .account-tabbar { display: flex; gap: 0.3rem; margin-bottom: 1.1rem; padding-bottom: 0.1rem; overflow-x: auto; border-bottom: 1px solid var(--border-hairline); scrollbar-width: none; }
 .account-tabbar::-webkit-scrollbar { display: none; }
 .account-tabbar button { position: relative; flex: 0 0 auto; padding: 0.6rem 0.9rem; border: 0; border-radius: 9px 9px 0 0; background: none; color: var(--store-muted); font: inherit; font-size: 0.87rem; font-weight: 650; white-space: nowrap; cursor: pointer; transition: color 160ms ease, background-color 160ms ease; }
-.account-tabbar button::after { position: absolute; right: 0.9rem; bottom: -1px; left: 0.9rem; height: 2px; background: var(--brand-ink); border-radius: 2px 2px 0 0; content: ""; transform: scaleX(0); transition: transform 170ms ease; }
+/* Indicator spans the whole tab and sits on the brand green, so the active
+   section reads at a glance instead of as a short dash under part of the
+   label. Inset 0 rather than 0.9rem for a conventional tab bar. */
+.account-tabbar button::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 3px; background: var(--store-green); border-radius: 3px 3px 0 0; content: ""; transform: scaleX(0); transition: transform 170ms ease; }
 .account-tabbar button:hover { color: var(--store-ink); background: var(--surface-tinted); }
 .account-tabbar button.is-active { color: var(--brand-ink); }
 .account-tabbar button.is-active::after { transform: scaleX(1); }
@@ -1364,7 +1583,10 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
 /* Two asymmetric columns: Recent orders gets the wider one, Profile the
    narrower. Four cards then lay out as orders|profile over wishlist|addresses
    with no empty third cell. */
-.account-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 0.85rem; }
+/* 1.35fr rather than 1.5fr: Recent orders stays the primary column, but the
+   right-hand stack keeps enough room that the Profile detail grid does not
+   get cramped at 1280. */
+.account-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 0.85rem; }
 .account-grid__wide { grid-column: auto; }
 /* Tabs that show one or two cards must not sit in a 3-column track, which
    would leave a third to two-thirds of the row visibly empty. */
@@ -1584,7 +1806,6 @@ main.site-redesign ~ footer.site-footer .copyright { width: min(1240px, calc(100
   .catalog-page .catalog-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .product-detail-layout { grid-template-columns: minmax(0, 1fr) minmax(330px, 0.95fr); gap: 1.2rem; }
   .product-gallery-main { min-height: 410px; }
-  .about-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 980px) and (max-width: 1100px) {
@@ -1602,7 +1823,7 @@ main.site-redesign ~ footer.site-footer .copyright { width: min(1240px, calc(100
   .store-container { width: min(100% - 28px, 1240px); }
   .store-page { padding-block: 2rem 3.5rem; }
   .store-page-heading { align-items: flex-start; flex-direction: column; gap: 0.8rem; margin-bottom: 1.35rem; }
-  .store-page-heading h1,.about-intro-copy h1 { font-size: clamp(1.9rem, 8vw, 2.65rem); }
+  .store-page-heading h1 { font-size: clamp(1.9rem, 8vw, 2.65rem); }
   .store-lede { font-size: 0.92rem; }
   .store-search-field { width: 100%; }
   .catalog-filter-trigger { display: inline-flex; min-height: 42px; }
@@ -1653,19 +1874,7 @@ main.site-redesign ~ footer.site-footer .copyright { width: min(1240px, calc(100
   .product-purchase-panel h1 { font-size: 1.7rem; }
   .product-service-notes { grid-template-columns: 1fr; }
   .product-information-tabs { margin-inline: -0.2rem; }
-  .about-intro-panel,.about-story-panel { grid-template-columns: 1fr; }
-  .about-intro-copy { padding: 1.5rem; }
-  .about-intro-visual,.about-intro-visual img { min-height: 240px; max-height: 300px; }
-  .about-range-section { padding-block: 2.6rem; }
-  .about-category-grid { gap: 0.7rem; }
-  .about-category-card > img { height: 112px; }
-  .about-category-card > div { padding: 0.7rem; }
-  .about-category-card p { min-height: 0; font-size: 0.75rem; }
-  .about-story-panel { gap: 1.2rem; padding: 1rem; }
-  .about-story-image { height: 240px; }
-  .about-contact-cta { align-items: flex-start; flex-direction: column; margin-top: 1.5rem; }
-  .contact-layout { grid-template-columns: 1fr; }
-  .contact-details-card,.contact-form-card { padding: 1.1rem; }
+  .contact-card,.contact-panel { padding: 1.1rem; }
   .account-layout { grid-template-columns: 1fr; }
   .account-info-panel { padding: 1.4rem; }
   .account-info-panel ul { margin-bottom: 1rem; }
@@ -1685,10 +1894,10 @@ main.site-redesign ~ footer.site-footer .copyright { width: min(1240px, calc(100
 }
 
 @media (max-width: 420px) {
-  .contact-fields-grid { grid-template-columns: 1fr; }
-  .contact-message-field { grid-column: auto; }
-  .contact-details-list > div { grid-template-columns: 1fr; gap: 0.2rem; }
-  .about-category-grid { grid-template-columns: 1fr 1fr; }
+  /* One card per row below 560px; auto-fit would otherwise keep trying to
+     place a 240px minimum track and leave the cards cramped. */
+  .contact-card-grid,
+  .contact-panels { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .catalog-sort span { display: none; }
   .catalog-sort select { max-width: 190px; }
   .catalog-page .catalog-results-controls { gap: 0.4rem; }
@@ -1717,7 +1926,7 @@ main.site-redesign ~ footer.site-footer .copyright { width: min(1240px, calc(100
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .commerce-product-card,.about-category-card,.store-button,.catalog-filters { transition: none; }
+  .commerce-product-card,.ab-range-card,.store-button,.catalog-filters { transition: none; }
 }
 
 /* Homepage layout refinement: scoped to / so shared storefront routes stay unchanged. */
@@ -2170,7 +2379,13 @@ body[data-page="home"] main > .home-leadership-wrap {
      stacked layout and gives a full-width target. */
   .account-page .store-button.panel__action { width: 100%; }
 
-  .account-page { padding-bottom: 92px; }
+  /*
+   * Restated here, after the `.store-page { padding-block: 2rem 3.5rem }`
+   * rule in the 760px block above. Both selectors are one class on the same
+   * element, so source order decides and the account values have to come
+   * last or the shared 32px top padding wins back.
+   */
+  .account-page { padding-top: 0.9rem; padding-bottom: 60px; }
 }
 /* Each Overview column stacks independently, so a tall Profile card cannot
    push Wishlist down and open a gap beneath Recent orders. */

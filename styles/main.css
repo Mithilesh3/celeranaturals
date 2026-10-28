@@ -902,11 +902,8 @@ textarea,
   color: var(--muted);
 }
 
-.contact-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.1rem;
-}
+/* .contact-layout removed with the enquiry form: it was the old two-column
+   contact grid and is referenced by no page or template. */
 
 .contact-box,
 .map-placeholder {
@@ -1064,7 +1061,6 @@ textarea,
   .hero-grid,
   .story-grid,
   .product-detail,
-  .contact-layout,
   .footer-grid,
   .shop-layout,
   .side-layout {
@@ -1795,9 +1791,6 @@ textarea,
     padding: 3.6rem 0;
   }
 
-  .contact-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 768px) {
@@ -2524,18 +2517,27 @@ body[data-page="home"] .top-strip {
 }
 
 /*
- * Deep navy backdrop behind the banner slider.
+ * The hero section is the backdrop the banner sits on, and it is WHITE.
  *
- * It is a fallback layer, not a visible frame. The banners are opaque
- * 1672x941 artwork and the slider is sized to that exact ratio at 100% width,
- * so this background is covered to the pixel on a loaded page; it shows only
- * in the moment before the first image decodes, and behind the rounded page
- * edges on browsers that anti-alias them.
+ * It used to paint a deep-navy gradient with hero-network-bg.svg over it. That
+ * backdrop was only ever meant to be invisible — the opaque 1672x941 banners
+ * were expected to cover it to the pixel — but the dots strip lives inside
+ * this section below the artwork, so roughly 40px of navy-plus-network showed
+ * at every viewport as an unrelated dark band between the banner and the white
+ * trust bar underneath. Measured, not guessed: scripts/diagnose-hero.mjs
+ * reported a 39.5-40.4px uncovered strip at all seven target widths.
+ *
+ * White also means the slim side gutters that appear on short wide screens
+ * (see .home-hero-slider) read as page rather than as a dark frame, and it
+ * joins continuously to the white navbar above and the white trust bar below.
  *
  * There is deliberately NO padding here. A responsive inset used to live on
- * this rule to make the backdrop visible, and that inset was the entire cause
- * of the dark-blue side margins around the banner — the slider itself was
- * already width: 100%. Putting any horizontal padding back reintroduces them.
+ * this rule, and it was the entire cause of the side margins around the
+ * banner — the slider does its own centring now. Do not put padding back.
+ *
+ * The vignette that used to sit here is gone on purpose too: it was a
+ * generated child of .home-hero, so it painted ON TOP of the slider and
+ * darkened the outer ~15% of the supplied artwork.
  */
 .home-hero {
   position: relative;
@@ -2545,69 +2547,80 @@ body[data-page="home"] .top-strip {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background:
-    radial-gradient(1100px 620px at 86% 4%, rgba(63, 169, 201, 0.18) 0%, rgba(63, 169, 201, 0) 62%),
-    radial-gradient(900px 560px at 6% 14%, rgba(28, 111, 168, 0.2) 0%, rgba(28, 111, 168, 0) 60%),
-    radial-gradient(1000px 640px at 70% 96%, rgba(13, 88, 97, 0.22) 0%, rgba(13, 88, 97, 0) 62%),
-    linear-gradient(135deg, #061527 0%, #08203A 38%, #0A2A43 70%, #061627 100%);
+  background: #ffffff;
   border-bottom: 0;
 }
 
-/* Network nodes and connecting lines, held behind the banner. */
-.home-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: url("/assets/images/hero/hero-network-bg.svg");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  opacity: 0.85;
-  pointer-events: none;
-}
-
 /*
- * The vignette that used to sit here is gone on purpose.
- *
- * It was a generated child of .home-hero, so it painted ON TOP of the slider
- * and darkened the outer ~15% of the banner. That was acceptable while the
- * artwork was inset and the vignette fell mostly on the backdrop; now that the
- * banner is full-bleed it would tint the supplied artwork itself, which must
- * be shown as delivered.
+ * Containing block for the two arrows, so "top: 50%" is the centre of the
+ * ARTWORK rather than of the whole section (which also holds the control
+ * strip). Below 560px this goes static and the arrows fall through to
+ * .home-hero, which is how they land in the strip instead of on the banner.
  */
+.home-hero-stage {
+  position: relative;
+}
 
 .home-hero-slider {
   position: relative;
   width: 100%;
   /*
-   * Full-bleed: no max-width, no auto margins, no card framing.
-   *
-   * Every width constraint that has ever shrunk this banner has come from
-   * somewhere else and been patched here by mistake. The two real ones were
-   * padding on .home-hero (dark-blue side margins) and a height cap converted
-   * into a max-width inline from home-hero.tsx (centred narrow card). Both are
-   * gone. If the banner looks narrow again, measure the ancestor chain with
-   * scripts/probe-hero-width.mjs before touching this rule.
-   *
-   * The height comes from aspect-ratio set inline in home-hero.tsx, which owns
-   * the artwork's shape, so the box is exactly as tall as the image at any
-   * width and the three slides never change height mid-transition.
+   * The height comes from aspect-ratio, set inline in home-hero.tsx, which
+   * owns the artwork's shape. The box is therefore exactly as tall as the
+   * image at any width, and the three slides never change height
+   * mid-transition.
    */
-  margin: 0;
+  margin-inline: auto;
+  margin-block: 0;
   /*
    * This clips the ADJACENT slides in the flex track, not the active artwork.
    * The slider box and the image are the same height by construction, so the
-   * visible banner loses nothing — scripts/probe-hero-crop.mjs reports 0px of
+   * visible banner loses nothing — scripts/diagnose-hero.mjs reports 0px of
    * top/bottom clipping at every width. A carousel cannot work without it.
    */
   overflow: hidden;
   /*
    * No border-radius, no box-shadow, no ring. Those made the banner read as a
-   * card floating on a backdrop; a full-width hero sits flush against the
-   * navbar and the section below it instead.
+   * card floating on a backdrop; the hero sits flush against the navbar and
+   * the section below it instead.
    */
   background: transparent;
   touch-action: pan-y;
+}
+
+/*
+ * Height budget: the slider spans the viewport edge to edge, and is never
+ * taller than the space between the navbar and the fold.
+ *
+ * The budget is what keeps the bottom of the banner on screen. The artwork is
+ * 1.7768:1, so at 100% width of a 1920px screen it would be 1080px tall —
+ * taller than the whole 1080px viewport once the 125px of announcement strip
+ * and navbar are taken out. The bottom of every banner (the trust-badge
+ * strip, and the SHOP NOW pill on banner 2) fell below the fold, and
+ * scrolling down to reach it slid the sticky navbar over the artwork's top.
+ *
+ * This used to be expressed as a width cap, which held the height down but
+ * left the banner centred and narrower than the viewport. It is a max-height
+ * instead: the box is full width at every size, and the artwork fills it (see
+ * .home-hero-art). So this rule now controls the hero's height and nothing
+ * else — the width is always 100%.
+ *
+ * Scoped to >=900px because only short, wide screens have this problem.
+ * Phones get the plain artwork ratio at full width, even though that makes
+ * the banner taller than the budget, so they must not inherit the clamp —
+ * including in landscape.
+ *
+ * svh, not vh: on mobile browsers vh is the tallest-possible viewport, which
+ * would under-reserve while the URL bar is showing.
+ *
+ * --hero-chrome is published by home-hero.tsx from the real measured height
+ * of the strip and navbar. The 125px fallback is the desktop value and keeps
+ * the first paint correct before hydration.
+ */
+@media (min-width: 900px) {
+  .home-hero-slider {
+    max-height: calc(100svh - var(--hero-chrome, 125px));
+  }
 }
 
 .home-hero-track {
@@ -2633,18 +2646,33 @@ body[data-page="home"] .top-strip {
   margin: 0;
 }
 
-.home-hero-slide-top {
-  align-items: flex-start;
-}
-
-/* Full-bleed: the image takes the whole slider width and derives its own
-   height from the source ratio, so the banner is never letterboxed and never
-   cropped. The container height is set from the same ratio. */
-.home-hero-slide img {
+/*
+ * The artwork fills the slide box edge to edge: full viewport width, at the
+ * height the slider has already been clamped to.
+ *
+ * object-fit: fill, deliberately. The box is wider than 1.7768:1 wherever the
+ * height clamp is in force, so one of three things has to give — height,
+ * completeness, or proportions. `contain` kept the proportions but left the
+ * banner centred and narrower than the viewport; `cover` would keep the
+ * proportions by cropping ~62px off the top and bottom, which is where the
+ * headline and the trust-badge strip sit. `fill` is the explicit choice: the
+ * banner spans the full width at the current height with every pixel of its
+ * content still on screen, stretched horizontally to get there.
+ *
+ * The stretch is only ever horizontal, and only on short wide screens where
+ * the clamp bites. Measured: 1.13x at 1920x1080, 1.05x at 1440x900, 1.19x at
+ * 1366x768, and exactly 1.00x (no distortion at all) at 1024x768 and on every
+ * mobile width, where the box is already the artwork's own shape.
+ *
+ * Because the image now fills the whole slide, the slide is once again the
+ * positioning context for the Shop Now hotspots below, and their percentages
+ * stretch with the artwork, so they stay over their pills.
+ */
+.home-hero-art {
   display: block;
   width: 100%;
-  height: auto;
-  object-fit: contain;
+  height: 100%;
+  object-fit: fill;
 }
 
 .home-hero-shop-link {
@@ -2727,20 +2755,16 @@ body[data-page="home"] .top-strip {
 }
 
 .home-hero-dots {
-  position: absolute;
-  left: 50%;
-  bottom: clamp(6px, 1.2vw, 16px);
+  position: static;
   z-index: 2;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 2px;
-  padding: 0 2px;
-  /* The dots now sit on the artwork instead of in a reserved 34px strip below
-     it. The translucent pill keeps them legible over any banner. */
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 2px 10px rgba(20, 37, 40, 0.18);
-  transform: translateX(-50%);
+  /* A slim strip beneath the artwork rather than an overlay on it. No pill
+     background is needed now that the dots sit on the page, not on a photo. */
+  padding: 0.4rem 0 0.5rem;
+  background: transparent;
 }
 
 /* The visible dot stays 7px (drawn by ::before); the button itself is grown
@@ -2781,12 +2805,56 @@ body[data-page="home"] .top-strip {
   background: #187442;
 }
 
-@media (max-width: 768px) {
+/*
+ * Phones: the arrows come off the artwork and sit either side of the dots.
+ *
+ * At 360px the banner is only 360x203, so a 36px arrow centred on it covered
+ * roughly a tenth of the width — the model's face on banner 2, the
+ * handwritten note on its right. There is no room to move them within the
+ * artwork, so they move below it: .home-hero-stage goes static, which makes
+ * .home-hero (position: relative, and not the element carrying
+ * overflow: hidden) their containing block, and they anchor to the bottom of
+ * the section where the control strip is.
+ *
+ * They stay 44px so they are a real touch target, and the strip grows to
+ * match. Swipe and the dots keep working exactly as before.
+ */
+@media (max-width: 560px) {
+  .home-hero-stage { position: static; }
+
   .home-hero-arrow {
-    width: 36px;
-    height: 36px;
+    top: auto;
+    bottom: 0;
+    width: 44px;
+    height: 44px;
+    border-color: rgba(20, 37, 40, 0.18);
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(20, 37, 40, 0.16);
+    color: #145b3a;
+    font-size: 1.6rem;
+    transform: none;
+  }
+
+  .home-hero-arrow:hover { background: #f2f7f3; }
+  .home-hero-prev { left: 10px; }
+  .home-hero-next { right: 10px; }
+
+  /* Clears the 44px arrows now sharing the strip. */
+  .home-hero-dots { min-height: 44px; padding-block: 0.25rem; }
+}
+
+/* Tablets keep the arrows on the banner, just a little smaller. */
+@media (min-width: 561px) and (max-width: 768px) {
+  .home-hero-arrow {
+    width: 40px;
+    height: 40px;
     font-size: 1.75rem;
   }
+}
+
+/* The dot itself stays 7px; only the hit area grows for fingers. */
+@media (pointer: coarse) {
+  .home-hero-dots button { width: 44px; height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3231,6 +3299,82 @@ body[data-page="home"] footer .footer-title {
   letter-spacing: 0.01em;
 }
 
+/*
+ * Wrapper only. display: contents keeps it out of the layout entirely so the
+ * button's own fixed positioning — and the three media queries that tune it —
+ * continue to apply exactly as before. The bubble is positioned independently
+ * against the same corner rather than relative to this element.
+ */
+.whatsapp-dock { display: contents; }
+
+/* Support prompt sitting to the left of the floating button. Offsets mirror
+   the button's own: 24px edge inset + 56px button + 12px gap. */
+.whatsapp-bubble {
+  position: fixed;
+  right: 92px;
+  bottom: 26px;
+  z-index: 90;
+  display: flex;
+  align-items: stretch;
+  max-width: min(260px, calc(100vw - 92px - 16px));
+  border: 1px solid #dbe6de;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(16, 55, 34, 0.18);
+  animation: whatsapp-bubble-in 220ms ease-out both;
+}
+
+@keyframes whatsapp-bubble-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-bubble { animation: none; }
+}
+
+.whatsapp-bubble__link {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.6rem 0.3rem 0.6rem 0.75rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.whatsapp-bubble__title {
+  color: #14402a;
+  font-size: 0.82rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+
+.whatsapp-bubble__sub {
+  color: #6b7b71;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.whatsapp-bubble__link:hover .whatsapp-bubble__title { color: #0f7a46; }
+.whatsapp-bubble__link:focus-visible { outline: 3px solid #145b3a; outline-offset: -3px; border-radius: 12px; }
+
+/* 32px wide and full height: a comfortable target without widening the
+   bubble enough to start covering page content. */
+.whatsapp-bubble__close {
+  flex: 0 0 32px;
+  align-self: stretch;
+  padding: 0 0.1rem;
+  border: 0;
+  border-radius: 0 12px 12px 0;
+  background: transparent;
+  color: #93a39a;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.whatsapp-bubble__close:hover { background: #f3f7f4; color: #44544b; }
+.whatsapp-bubble__close:focus-visible { outline: 3px solid #145b3a; outline-offset: -3px; }
+
 .whatsapp-float {
   position: fixed;
   right: 24px;
@@ -3362,6 +3506,13 @@ body[data-page="home"] footer .footer-title {
     bottom: max(20px, env(safe-area-inset-bottom));
     width: 50px;
     height: 50px;
+  }
+
+  /* Tracks the button's smaller size and safe-area inset: 16 + 50 + 10. */
+  .whatsapp-bubble {
+    right: calc(max(16px, env(safe-area-inset-right)) + 60px);
+    bottom: max(22px, env(safe-area-inset-bottom));
+    max-width: min(230px, calc(100vw - 92px));
   }
 
   .whatsapp-float-icon {

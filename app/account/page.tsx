@@ -254,11 +254,14 @@ export default function AccountPage() {
             <div id={`acct-panel-${tab}`} role="tabpanel" aria-labelledby={`acct-tab-${tab}`} tabIndex={-1}>
               {tab === "overview" && (
                 <>
+                  {/* Recent orders leads the left column; Profile and Saved
+                      addresses stack on the right. Wishlist is the balanced
+                      secondary section under Recent orders rather than a
+                      full-width row below the grid: measured at 1280 and
+                      1440, moving it out left the right-hand stack 174px
+                      taller than the left and opened that much dead space
+                      beside it. Keeping it here ends both columns level. */}
                   <div className="account-grid">
-                    {/* Two independently flowing columns rather than grid rows:
-                        a shared row height would push Wishlist down to clear the
-                        taller Profile card, leaving a visible gap under Recent
-                        orders. Each column now stacks at its own pace. */}
                     <div className="account-col">
                       <section className="panel" aria-labelledby="acc-orders">
                         <div className="panel__headrow">

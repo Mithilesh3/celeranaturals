@@ -1,15 +1,35 @@
 /**
- * Checks the full-width hero brief at the widths that were asked for.
+ * Checks the hero brief at the widths that were asked for.
  *
- * Replaces the earlier probe-hero-fits.mjs, which asserted the opposite
- * requirement (whole banner above the fold). That was superseded: the banner
- * is now full-bleed and is allowed to extend past the fold.
+ * Three requirements pull against each other here; the brief picks which one
+ * gives.
+ *
+ * The sharp banner must span the viewport edge to edge, the hero height must
+ * stay where it is, and the banner's content must all stay on screen. At
+ * 1.7768:1 those cannot all hold on a short, wide screen: a banner spanning a
+ * 1920px viewport is 1080px tall and only 955px are available under the 125px
+ * of strip and navbar.
+ *
+ * Two earlier resolutions were rejected. Capping the width kept the
+ * proportions but left the banner centred and narrower than the viewport;
+ * adding a blurred backdrop filled the gutters but still left the sharp
+ * artwork narrow. The chosen resolution is object-fit: fill — full width,
+ * current height, nothing cropped, and the artwork stretched horizontally by
+ * whatever it takes. So this file no longer asserts undistorted proportions;
+ * it asserts full width, no crop, and that the stretch is horizontal only and
+ * confined to the widths where the height clamp is actually in force.
  *
  * Per width:
- *   - the slider spans the viewport, with no inset and no horizontal scroll
- *   - the artwork fills the slider and is neither cropped nor letterboxed
+ *   - the slider box spans the viewport, at left: 0, with no overflow
+ *   - the SHARP artwork spans it too: no gutters, no centred frame, and no
+ *     blurred backdrop element anywhere in the slide
+ *   - the complete banner is inside the viewport, below the navbar
+ *   - no content is cropped: the whole source frame is drawn
+ *   - distortion is horizontal only, and is 1.00x wherever the box already
+ *     matches the artwork's own shape (1024x768 and every mobile width)
  *   - the announcement bar and navbar are fully visible ABOVE the hero,
  *     with no overlap
+ *   - the hero backdrop does not show below the artwork as a strip
  *   - the hero is not a card: no rounded corners, no drop shadow
  *   - the height does not change as the slides advance
  *
@@ -61,13 +81,29 @@ const PROBE = `(() => {
     radius: sc.borderTopLeftRadius,
     shadow: sc.boxShadow,
     maxW: sc.maxWidth,
+    sliderBottom: Math.round(sr.bottom),
+    // Hero area below the artwork. This is where the old navy + network-svg
+    // backdrop showed through as a dark band under every banner.
+    stripBelow: Math.round(Math.max(0, hr.bottom - sr.bottom)),
+    heroBgColor: getComputedStyle(hero).backgroundColor,
+    heroBgImage: getComputedStyle(hero).backgroundImage,
+    heroBeforeImage: getComputedStyle(hero, "::before").backgroundImage,
+    // Both are from superseded designs and must be gone.
+    backdrops: document.querySelectorAll(".home-hero-backdrop").length,
+    frames: document.querySelectorAll(".home-hero-frame").length,
     docOverflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
   };
   if (img) {
     const b = img.r, n = img.i;
-    const scale = Math.min(b.width / n.naturalWidth, b.height / n.naturalHeight);
-    out.paintedW = Math.round(n.naturalWidth * scale);
-    out.paintedH = Math.round(n.naturalHeight * scale);
+    // Fit-aware: under object-fit: fill the drawn rect IS the box, so the
+    // contain-style min() scale would report a phantom letterbox.
+    const fit = getComputedStyle(n).objectFit;
+    const scale = fit === "fill" ? null : Math.min(b.width / n.naturalWidth, b.height / n.naturalHeight);
+    out.fit = fit;
+    out.paintedW = scale === null ? Math.round(b.width) : Math.round(n.naturalWidth * scale);
+    out.paintedH = scale === null ? Math.round(b.height) : Math.round(n.naturalHeight * scale);
+    // >1 means the frame is drawn wider than its own shape; <1 means taller.
+    out.stretchX = +((b.width / b.height) / (n.naturalWidth / n.naturalHeight)).toFixed(3);
     out.boxW = Math.round(b.width);
     out.boxH = Math.round(b.height);
     // Non-zero means object-fit is letterboxing inside a differently shaped box.
@@ -101,15 +137,31 @@ try {
 
     console.log(`\n@${w}x${h}  slider=${r.sliderW}x${r.sliderH} left=${r.sliderLeft}  maxW=${r.maxW}`);
 
-    check(`@${w} slider spans the full viewport width`,
+    check(`@${w} slider box spans the full viewport width`,
       r.sliderW >= r.vw - 1 && r.sliderLeft === 0, `${r.sliderW}/${r.vw} at left=${r.sliderLeft}`);
+    check(`@${w} the whole banner is inside the viewport`,
+      r.sliderBottom <= r.vh && r.heroTop >= 0,
+      `banner bottom ${r.sliderBottom}, viewport ${r.vh}`);
+    check(`@${w} no backdrop strip shows below the artwork`,
+      r.heroBgImage === "none" && r.heroBeforeImage === "none",
+      `bg ${r.heroBgColor} / ${r.heroBgImage.slice(0, 40)}, ::before ${r.heroBeforeImage.slice(0, 40)}`);
     check(`@${w} hero section has no side margins`,
       r.heroW >= r.vw - 1, `${r.heroW}/${r.vw}`);
-    check(`@${w} artwork fills the slider`,
-      r.paintedW >= r.sliderW - 1, `painted ${r.paintedW} vs slider ${r.sliderW}`);
-    check(`@${w} artwork is neither cropped nor letterboxed`,
+    check(`@${w} the sharp artwork spans the full viewport width`,
+      r.paintedW >= r.vw - 1 && r.boxW >= r.vw - 1,
+      `drawn ${r.paintedW}x${r.paintedH} in a ${r.boxW}x${r.boxH} box, viewport ${r.vw}`);
+    check(`@${w} no centred frame or blurred backdrop remains`,
+      r.backdrops === 0 && r.frames === 0,
+      `${r.backdrops} backdrop(s), ${r.frames} frame(s)`);
+    // The box only stops matching the artwork's shape where the height clamp
+    // bites. Everywhere else the stretch must be exactly 1.
+    const clamped = r.vh - r.heroTop < r.vw / 1.7768 - 1;
+    check(`@${w} distortion is horizontal only, and only where the height is clamped`,
+      r.fit === "fill" && r.stretchX >= 1 && (clamped || Math.abs(r.stretchX - 1) < 0.01),
+      `fit ${r.fit}, stretchX ${r.stretchX}, height ${clamped ? "clamped" : "unclamped"}`);
+    check(`@${w} no banner content is cropped`,
       r.clipped === 0 && r.letterbox === 0 && r.ratio === 1.7768,
-      `clipped ${r.clipped}px, letterbox ${r.letterbox}px, ratio ${r.ratio}`);
+      `clipped ${r.clipped}px, letterbox ${r.letterbox}px, source ratio ${r.ratio}`);
     check(`@${w} navbar sits fully above the hero with no overlap`,
       r.stripTop >= 0 && r.headerBottom <= r.heroTop,
       `strip top ${r.stripTop}, header bottom ${r.headerBottom}, hero top ${r.heroTop}`);
