@@ -11,48 +11,55 @@ steps:
   - checkout: none
 
   - task: SSH@0
-    displayName: 'Deploy Celeranaturals to Azure VM'
+    displayName: 'Deploy Celeranaturals to New Azure VM'
     inputs:
-      sshEndpoint: 'CeleraAzureVM'
+      sshEndpoint: 'CeleraNewVM'
       runOptions: 'inline'
       readyTimeout: '20000'
       failOnStdErr: false
       inline: |
         set -eu
 
-        APP_DIR="/home/azureuser/apps/celeranaturals"
+        APP_DIR="/home/Mithilesh23/celeranaturals"
         APP_NAME="celeranaturals"
-        APP_PORT="3002"
+        APP_PORT="3005"
 
         cd "$APP_DIR"
 
+        echo "Checking deployment environment..."
+        whoami
+        pwd
+        node -v
+        corepack pnpm -v
+
+        echo "Checking local changes..."
+        if [ -n "$(git status --porcelain)" ]; then
+          echo "ERROR: Local changes detected. Deployment stopped."
+          exit 1
+        fi
+
         echo "Fetching latest code..."
         git fetch origin main
-        git reset --hard origin/main
-
-        echo "Preparing pnpm..."
-        corepack enable
-        corepack prepare pnpm@12.11.2 --activate
+        git merge --ff-only origin/main
 
         echo "Installing dependencies..."
-        pnpm install --frozen-lockfile
+        corepack pnpm install --frozen-lockfile
 
         echo "Checking TypeScript..."
-        pnpm run typecheck
+        corepack pnpm run typecheck
 
         echo "Building Next.js..."
-        pnpm run build
+        corepack pnpm run build
 
         echo "Starting or restarting application..."
         if pm2 describe "$APP_NAME" >/dev/null 2>&1; then
-          pm2 restart "$APP_NAME" --update-env
+          pm2 restart "$APP_NAME"
         else
-          pm2 start node_modules/next/dist/bin/next \
+          pm2 start /usr/bin/bash \
             --name "$APP_NAME" \
-            -- start -H 0.0.0.0 -p "$APP_PORT"
+            --cwd "$APP_DIR" \
+            -- -c "corepack pnpm exec next start --hostname 127.0.0.1 --port $APP_PORT"
         fi
-
-        pm2 save
 
         echo "Checking website health..."
         ATTEMPTS=12
@@ -77,5 +84,7 @@ steps:
           pm2 logs "$APP_NAME" --err --lines 50 --nostream || true
           exit 1
         fi
+
+        pm2 save
 
         echo "Deployment completed successfully."
