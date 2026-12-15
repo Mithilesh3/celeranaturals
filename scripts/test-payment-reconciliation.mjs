@@ -105,9 +105,9 @@ const directory = load("app/api/admin/customers/route.ts", {
   "../../../../lib/firebase-admin": { isAdminConfigured: () => true },
   "../../../../lib/admin": { checkAdmin: async () => ({ok:true}) },
   "../../../../lib/customers-server": { listCustomers: async () => ({customers:[
-    {orderCount:0, paidOrderCount:0, pendingCount:0},
-    {orderCount:2, paidOrderCount:1, pendingCount:1},
-    {orderCount:2, paidOrderCount:2, pendingCount:0},
+    {orderCount:0, successfulOrderCount:0, pendingCount:0},
+    {orderCount:2, successfulOrderCount:1, pendingCount:1},
+    {orderCount:2, successfulOrderCount:2, pendingCount:0},
   ]}) },
 });
 for (const [filter,count] of Object.entries({all:3,registered:1,purchasing:2,repeat:1,pending:1})) {
@@ -115,3 +115,39 @@ for (const [filter,count] of Object.entries({all:3,registered:1,purchasing:2,rep
   assert.equal((await response.json()).total,count);
 }
 console.log("All five customer filters passed");
+
+const freeOrder = {
+  orderId: "freeExample", userId: "staffBuyer", status: "free", paymentMethod: "coupon",
+  amounts: { subtotal: 37500, discount: 37500, total: 0 }, coupon: { discount: 37500 },
+  fulfilment: "confirmed", address: { fullName: "Buyer", phone: "9000000000" },
+  createdAt: "2026-12-15T11:10:18.620Z",
+};
+const samples = [
+  freeOrder,
+  { ...freeOrder, orderId: "pendingExample", status: "created", paymentMethod: "razorpay" },
+  { ...freeOrder, orderId: "failedExample", status: "failed", paymentMethod: "razorpay" },
+  { ...freeOrder, orderId: "archivedExample", archived: true },
+  { ...freeOrder, orderId: "guestExample", userId: null },
+  { ...freeOrder, orderId: "regularExample", userId: "registered" },
+];
+const documents = samples.map(data => ({ id: data.orderId, data: () => data }));
+const customerServer = load("lib/customers-server.ts", {
+  "./orders": orders,
+  "./customer-profile": { getCustomerProfiles: async () => new Map() },
+  "./firebase-admin": {
+    adminDb: () => ({collection: () => ({select: () => ({stream: () => documents})})}),
+    adminAuth: () => ({listUsers: async () => ({users:[
+      { uid:"staffBuyer", customClaims:{admin:true}, providerData:[] },
+      { uid:"staffOnly", customClaims:{staff:true}, providerData:[] },
+      { uid:"registered", providerData:[{providerId:"password"}] },
+    ]})}),
+  },
+});
+const buyers = (await customerServer.listCustomers()).customers;
+assert.equal(buyers.length,3);
+const buyer = buyers.find(row => row.orderCount === 3);
+assert(buyer.orderOnly);
+assert.deepEqual([buyer.successfulOrderCount,buyer.totalSpent,buyer.pendingCount,buyer.paidOrderCount],[1,0,1,0]);
+assert.equal(buyers.filter(row => row.uid === "registered").length,1);
+assert.equal(buyers.filter(row => row.uid === "order:guestExample").length,1);
+console.log("Guest isolation, staff buyer, registered UID, free, failed, pending and archived orders passed");

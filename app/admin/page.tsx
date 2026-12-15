@@ -239,6 +239,32 @@ export default function AdminPage() {
     void loadStats();
   }, [initializing, user, loadStats]);
 
+  useEffect(() => {
+    if (!authorised || !user || (view !== "overview" && view !== "customers")) return;
+    const controller = new AbortController();
+    let version = "";
+    let timer: ReturnType<typeof setTimeout>;
+    const watch = async () => {
+      let delay = 0;
+      try {
+        const response = await authFetch("/api/admin/customers/changes?version=" + version, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        if (response.status !== 204) {
+          const data = await response.json();
+          if (controller.signal.aborted) return;
+          if (version && data.version !== version) {
+            window.dispatchEvent(new Event("celera-orders-changed"));
+            void loadStats();
+          }
+          version = data.version;
+        }
+      } catch { delay = 10000; }
+      if (!controller.signal.aborted) timer = setTimeout(watch, delay);
+    };
+    void watch();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [authorised, user, view, loadStats]);
+
   if (initializing || (user && authorised === null)) {
     return <main className="admin-gate"><span className="admin-spinner admin-spinner--dark" aria-hidden="true" /><p>Checking your access…</p></main>;
   }

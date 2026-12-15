@@ -45,9 +45,10 @@ export function Customers() {
   const [selected, setSelected] = useState<string | null>(null);
 
   const sequence = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     const request = ++sequence.current;
-    setRows(null); setError("");
+    if (!silent) setRows(null);
+    setError("");
     const params = new URLSearchParams();
     if (applied.trim()) params.set("q", applied.trim());
     params.set("filter", filter);
@@ -63,7 +64,18 @@ export function Customers() {
     } catch { if (request !== sequence.current) return; setError("Network problem loading customers."); setRows([]); }
   }, [applied, page, filter]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const refresh = () => { if (!document.hidden) void load(true); };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("celera-orders-changed", refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("celera-orders-changed", refresh);
+      clearInterval(timer);
+    };
+  }, [load]);
 
   return (
     <section className="admin-card">
@@ -114,7 +126,7 @@ export function Customers() {
                       {customer.email && <> · {customer.email}</>}
                     </p>
                     <p className="admin-customer__dates">
-                      Joined {whenever(customer.createdAt)} · Last sign-in {whenever(customer.lastSignInAt)}
+                      {customer.orderOnly ? "Order contact · " + whenever(customer.lastOrderAt) : "Joined " + whenever(customer.createdAt) + " · Last sign-in " + whenever(customer.lastSignInAt)}
                       {/* Null means "not recorded yet", which is not the same
                           as zero logins, so it is never shown as a number. */}
                       {customer.signInCount !== null && <> · {customer.signInCount} sign-in{customer.signInCount === 1 ? "" : "s"}</>}
@@ -124,7 +136,7 @@ export function Customers() {
                     <span><strong>{customer.orderCount}</strong><small>orders</small></span>
                     {/* Paid orders only, so this is money actually taken. */}
                     <span><strong>{formatINR(customer.totalSpent)}</strong><small>verified spend</small></span>
-                    <span><strong>{customer.paidOrderCount}</strong><small>successful orders</small></span>
+                    <span><strong>{customer.successfulOrderCount}</strong><small>successful orders</small></span>
                   </div>
                   <div className="admin-customer__actions">
                     {customer.disabled && <span className="track-pill track-pill--cancelled">Disabled</span>}
@@ -190,7 +202,12 @@ function CustomerDetailPanel({ uid, onClose, onUpdated }: { uid: string; onClose
       setCustomer((await response.json()).customer);
     } catch { setError("Network problem."); }
   }, [uid]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const refresh = () => { void load(); };
+    window.addEventListener("celera-orders-changed", refresh);
+    return () => window.removeEventListener("celera-orders-changed", refresh);
+  }, [load]);
 
   const save = async () => {
     setBusy(true); setError("");
@@ -235,19 +252,20 @@ function CustomerDetailPanel({ uid, onClose, onUpdated }: { uid: string; onClose
                 </dd>
               </div>
               <div><dt>Sign-in methods</dt><dd>{customer.providers.join(", ") || "Not available"}</dd></div>
-              <div><dt>Total paid</dt><dd><strong>{formatINR(customer.totalSpent)}</strong> across {customer.paidOrderCount} paid order{customer.paidOrderCount === 1 ? "" : "s"}</dd></div>
+              <div><dt>Successful orders</dt><dd>{customer.successfulOrderCount} of {customer.orderCount}</dd></div>
+              <div><dt>Verified spending</dt><dd><strong>{formatINR(customer.totalSpent)}</strong> across {customer.paidOrderCount} paid order{customer.paidOrderCount === 1 ? "" : "s"}</dd></div>
             </dl>
 
             <div className="admin-address">
               <div className="admin-address__head">
                 <h4>Profile</h4>
-                {!editing && (
+                {!customer.orderOnly && !editing && (
                   <button type="button" className="panel__link" onClick={() => { setName(customer.name ?? ""); setReason(""); setConfirming(false); setEditing(true); }}>
                     Correct name
                   </button>
                 )}
               </div>
-              {editing ? (
+              {customer.orderOnly ? <p className="admin-note">Contact details from the latest delivery address. This entry is read-only.</p> : editing ? (
                 <>
                   <label className="checkout-field" htmlFor="cust-name">
                     <span>Display name</span>

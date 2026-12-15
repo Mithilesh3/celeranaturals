@@ -6,6 +6,7 @@ import { adminDb, isAdminConfigured, missingAdminKeys } from "../../../../lib/fi
 import { createRazorpayOrder, isRazorpayConfigured, razorpayKeyId, razorpaySecretIsPublic } from "../../../../lib/razorpay";
 import { buildAmounts, rupeesToPaise } from "../../../../lib/money";
 import { ORDERS_COLLECTION, normalizeAddress, validateAddress, type Order, type OrderAddress, type OrderItem, type StoredOrder } from "../../../../lib/orders";
+import { USERS_COLLECTION } from "../../../../lib/saved-addresses";
 import { FREE_ORDER_LIMIT, applyCoupon } from "../../../../lib/coupons";
 
 export const runtime = "nodejs";
@@ -151,6 +152,9 @@ export async function POST(request: Request) {
     createdAt: now,
     updatedAt: now,
   };
+  // Derive identity from the verified token. Delivery contacts are never credentials.
+  const customer = db.collection(USERS_COLLECTION).doc(user.uid);
+  const checkout = { checkout: { orderId: ref.id, placedAt: now, deliveryName: address.fullName, deliveryPhone: address.phone } };
   if (free) {
     if (body.expectedTotal !== 0 || typeof body.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(body.requestId)) {
       return NextResponse.json({ error: "Please apply the coupon again." }, { status: 400 });
@@ -162,6 +166,7 @@ export async function POST(request: Request) {
       const uses = (await tx.get(campaign)).get("uses") ?? 0;
       if (!Number.isSafeInteger(uses) || uses < 0 || uses >= FREE_ORDER_LIMIT) return null;
       tx.create(ref, order);
+      tx.set(customer, checkout, { merge: true });
       tx.create(claim, { uid: user.uid, orderId: ref.id, at: now });
       tx.set(campaign, { uses: uses + 1 }, { merge: true });
       return ref.id;
@@ -169,7 +174,10 @@ export async function POST(request: Request) {
     if (!orderId) return exhausted();
     return NextResponse.json({ orderId, amount: 0, status: "free" });
   }
-  await ref.set(order);
+  const batch = db.batch();
+  batch.create(ref, order);
+  batch.set(customer, checkout, { merge: true });
+  await batch.commit();
 
   return NextResponse.json({
     orderId: ref.id,

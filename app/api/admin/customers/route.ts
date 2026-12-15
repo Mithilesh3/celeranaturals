@@ -35,8 +35,8 @@ export async function GET(request: Request) {
     const group = customers.filter(customer => {
       switch (filter) {
         case "registered": return customer.orderCount === 0;
-        case "purchasing": return customer.paidOrderCount > 0;
-        case "repeat": return customer.paidOrderCount >= 2;
+        case "purchasing": return customer.successfulOrderCount > 0;
+        case "repeat": return customer.successfulOrderCount >= 2;
         case "pending": return customer.pendingCount > 0;
         default: return true;
       }
@@ -44,6 +44,7 @@ export async function GET(request: Request) {
     const digits = query.replace(/\D/g, "");
     const matched = query
       ? group.filter((customer) =>
+          customer.uid.toLowerCase() === "order:" + query ||
           (customer.name ?? "").toLowerCase().includes(query) ||
           (customer.email ?? "").toLowerCase().includes(query) ||
           (digits.length >= 3 && (customer.phone ?? customer.contactPhone ?? "").replace(/\D/g, "").includes(digits)))

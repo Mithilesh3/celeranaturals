@@ -1,6 +1,6 @@
 import type { UserRecord } from "firebase-admin/auth";
 import { adminAuth, adminDb } from "./firebase-admin";
-import { visibleFulfilment } from "./orders";
+import { couponCoversOrder, visibleFulfilment } from "./orders";
 import { ORDERS_COLLECTION, type StoredOrder } from "./orders";
 import { ADDRESSES_SUBCOLLECTION, USERS_COLLECTION } from "./saved-addresses";
 import { getCustomerProfile, getCustomerProfiles, type CustomerProfileRecord } from "./customer-profile";
@@ -18,35 +18,65 @@ import type { CustomerSummary, OrphanOrderGroup, ProfileEvent } from "./customer
 
 export type OrderAggregate = {
   orderCount: number;
+  successfulOrderCount: number;
+  latestId?: string;
+  deliveryName?: string;
+  deliveryPhone?: string;
   paidOrderCount: number;
   pendingCount: number;
   totalSpent: number;
   lastOrderAt: string | null;
 };
 
-const emptyAggregate = (): OrderAggregate => ({ pendingCount: 0, orderCount: 0, paidOrderCount: 0, totalSpent: 0, lastOrderAt: null });
+const emptyAggregate = (): OrderAggregate => ({ successfulOrderCount: 0, pendingCount: 0, orderCount: 0, paidOrderCount: 0, totalSpent: 0, lastOrderAt: null });
+
+function addOrder(entry: OrderAggregate, order: StoredOrder, id: string) {
+  entry.orderCount++;
+  if (awaiting(order)) entry.pendingCount++;
+  const paid = order.status === "paid" && order.paymentVerified === true;
+  if (paid) {
+    entry.paidOrderCount++;
+    entry.totalSpent += order.amounts?.total ?? 0;
+  }
+  if (order.fulfilment !== "cancelled" && (paid || (couponCoversOrder(order) &&
+      ["confirmed", "processing", "packed", "shipped", "delivered"].includes(order.fulfilment ?? "")))) {
+    entry.successfulOrderCount++;
+  }
+  if (!entry.latestId || order.createdAt > (entry.lastOrderAt ?? "")) {
+    entry.latestId = id;
+    entry.lastOrderAt = order.createdAt ?? null;
+    entry.deliveryName = order.address?.fullName;
+    entry.deliveryPhone = order.address?.phone;
+  }
+}
+
+// Only server-assigned UIDs associate purchases. A shipping phone is not identity proof.
+function orderOnlySummary(entry: OrderAggregate): CustomerSummary {
+  return {
+    uid: "order:" + entry.latestId, orderOnly: true, name: entry.deliveryName || null,
+    contactPhone: entry.deliveryPhone || null, phone: null, email: null, createdAt: null,
+    lastSignInAt: null, signInCount: null, firstSignInAt: null, lastSignInProvider: null,
+    disabled: false, orderCount: entry.orderCount, successfulOrderCount: entry.successfulOrderCount,
+    paidOrderCount: entry.paidOrderCount, pendingCount: entry.pendingCount,
+    totalSpent: entry.totalSpent, lastOrderAt: entry.lastOrderAt,
+  };
+}
 
 /** Groups every order by its userId. The uid on an order is server-set at creation. */
 export async function aggregateOrdersByUser(): Promise<{ map: Map<string, OrderAggregate>; capped: boolean }> {
   const snapshot = await adminDb()
     .collection(ORDERS_COLLECTION)
-    .select("userId", "createdAt", "status", "paymentVerified", "amounts.total", "archived", "fulfilment", "paymentMethod")
+    .select("userId", "createdAt", "status", "paymentVerified", "amounts", "coupon", "address.fullName", "address.phone", "archived", "fulfilment", "paymentMethod")
     .stream() as unknown as AsyncIterable<FirebaseFirestore.QueryDocumentSnapshot>;
 
   const map = new Map<string, OrderAggregate>();
   for await (const doc of snapshot) {
     const order = doc.data() as StoredOrder;
-    if (doc.get("archived") === true || !order.userId) continue;
-    const entry = map.get(order.userId) ?? emptyAggregate();
-    entry.orderCount += 1;
-    if (awaiting(order)) entry.pendingCount++;
-    // Only verified-paid orders contribute to money figures.
-    if (order.status === "paid" && order.paymentVerified === true) {
-      entry.paidOrderCount += 1;
-      entry.totalSpent += order.amounts?.total ?? 0;
-    }
-    if (!entry.lastOrderAt || order.createdAt > entry.lastOrderAt) entry.lastOrderAt = order.createdAt;
-    map.set(order.userId, entry);
+    if (order.archived) continue;
+    const key = order.userId ? "uid:" + order.userId : "guest:" + doc.id;
+    const entry = map.get(key) ?? emptyAggregate();
+    addOrder(entry, order, doc.id);
+    map.set(key, entry);
   }
   return { map, capped: false };
 }
@@ -67,9 +97,9 @@ function toSummary(
   };
   return {
     uid: record.uid,
-    name: record.displayName?.trim() || null,
+    name: record.displayName?.trim() || aggregate.deliveryName || null,
     phone: record.phoneNumber ?? null,
-    contactPhone: profile?.contactPhone ?? null,
+    contactPhone: profile?.contactPhone ?? aggregate.deliveryPhone ?? null,
     pendingCount: aggregate.pendingCount,
     email: record.email ?? null,
     createdAt: toIso(record.metadata?.creationTime),
@@ -87,6 +117,7 @@ function toSummary(
     disabled: record.disabled === true,
     orderCount: aggregate.orderCount,
     paidOrderCount: aggregate.paidOrderCount,
+    successfulOrderCount: aggregate.successfulOrderCount,
     totalSpent: aggregate.totalSpent,
     lastOrderAt: aggregate.lastOrderAt,
   };
@@ -132,51 +163,38 @@ export async function listCustomers(): Promise<{
   const profiles = await getCustomerProfiles(records.map((record) => record.uid));
 
   const staff = adminEmails();
-  const seen = new Set<string>();
   const customers: CustomerSummary[] = [];
   for (const record of records) {
-    seen.add(record.uid);
-    // Staff logins are not customers and are left out of the directory.
     if (excluded(record, staff)) continue;
-    customers.push(toSummary(record, aggregates.get(record.uid) ?? emptyAggregate(), profiles.get(record.uid)));
+    const key = "uid:" + record.uid;
+    customers.push(toSummary(record, aggregates.get(key) ?? emptyAggregate(), profiles.get(record.uid)));
+    aggregates.delete(key);
   }
-
-  // Orders whose owning account no longer exists. Never merged into a live
-  // customer: ownership cannot be re-verified, so they stay separate.
+  // Staff buyers, anonymous users and historical guest records expose order data only.
+  for (const entry of aggregates.values()) customers.push(orderOnlySummary(entry));
   const orphanOrders: OrphanOrderGroup[] = [];
-  for (const [userId, aggregate] of aggregates) {
-    if (seen.has(userId)) continue;
-    orphanOrders.push({
-      userId,
-      orderCount: aggregate.orderCount,
-      totalSpent: aggregate.totalSpent,
-      lastOrderAt: aggregate.lastOrderAt,
-    });
-  }
 
   customers.sort((a, b) => (b.lastOrderAt ?? b.createdAt ?? "").localeCompare(a.lastOrderAt ?? a.createdAt ?? ""));
   return { customers, orphanOrders, capped: false, ordersCapped };
 }
 
 export async function countCustomers(): Promise<number> {
-  const auth = adminAuth();
-  const staff = adminEmails();
-  let count = 0;
-  let pageToken: string | undefined;
-
-  do {
-    const page = await auth.listUsers(1000, pageToken);
-    for (const record of page.users) {
-      if (excluded(record, staff)) continue;
-      count += 1;
-    }
-
-    pageToken = page.pageToken;
-  } while (pageToken);
-  return count;
+  return (await listCustomers()).customers.length;
 }
 
 export async function getCustomer(uid: string) {
+  if (uid.startsWith("order:")) {
+    const id = uid.slice(6);
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return null;
+    const collection = adminDb().collection(ORDERS_COLLECTION);
+    const anchor = await collection.doc(id).get();
+    if (!anchor.exists || anchor.get("archived")) return null;
+    const owner = anchor.get("userId");
+    const docs = owner ? (await collection.where("userId", "==", owner).get()).docs : [anchor];
+    const aggregate = emptyAggregate();
+    const orders = history(docs, aggregate);
+    return { ...orderOnlySummary(aggregate), orders, providers: [], addresses: [], profileHistory: [] };
+  }
   const auth = adminAuth();
   let record: UserRecord;
   try {
@@ -195,18 +213,28 @@ export async function getCustomer(uid: string) {
   ]);
 
   const aggregate = emptyAggregate();
-  const orders = orderSnapshot.docs
+  const orders = history(orderSnapshot.docs, aggregate);
+
+  const profile = profileSnapshot.exists ? profileSnapshot.data() : undefined;
+
+  return {
+    ...toSummary(record, aggregate, signInProfile ?? undefined),
+    contactPhone: typeof profile?.contactPhone === "string" ? profile.contactPhone : aggregate.deliveryPhone ?? null,
+    // Which sign-in methods the account uses; no provider credentials.
+    providers: record.providerData.map((provider) => provider.providerId),
+    addresses: addressSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+    orders,
+    profileHistory: (profile?.profileHistory as ProfileEvent[] | undefined) ?? [],
+  };
+}
+
+function history(docs: FirebaseFirestore.DocumentSnapshot[], aggregate: OrderAggregate) {
+  return docs
     .filter(doc => doc.get("archived") !== true)
     .map((doc) => doc.data() as StoredOrder)
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
     .map((order) => {
-      aggregate.orderCount += 1;
-      if (awaiting(order)) aggregate.pendingCount++;
-      if (order.status === "paid" && order.paymentVerified === true) {
-        aggregate.paidOrderCount += 1;
-        aggregate.totalSpent += order.amounts?.total ?? 0;
-      }
-      if (!aggregate.lastOrderAt || order.createdAt > aggregate.lastOrderAt) aggregate.lastOrderAt = order.createdAt;
+      addOrder(aggregate, order, order.orderId);
       return {
         orderId: order.orderId,
         createdAt: order.createdAt,
@@ -216,15 +244,4 @@ export async function getCustomer(uid: string) {
       };
     });
 
-  const profile = profileSnapshot.exists ? profileSnapshot.data() : undefined;
-
-  return {
-    ...toSummary(record, aggregate, signInProfile ?? undefined),
-    contactPhone: typeof profile?.contactPhone === "string" ? profile.contactPhone : null,
-    // Which sign-in methods the account uses; no provider credentials.
-    providers: record.providerData.map((provider) => provider.providerId),
-    addresses: addressSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
-    orders,
-    profileHistory: (profile?.profileHistory as ProfileEvent[] | undefined) ?? [],
-  };
 }

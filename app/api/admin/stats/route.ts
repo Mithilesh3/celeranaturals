@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     subscribers: subscribers.data().count,
     // Flagged so the UI can say the buckets are computed from a capped scan.
     fulfilmentSampleCapped: activePaid.length > 500,
-    // Real registered accounts from Firebase Auth, excluding staff logins.
+    // Registered customers and distinct order contacts.
     // Anonymous visitors are not counted: no analytics is configured.
     customers,
   });
