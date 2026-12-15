@@ -10,23 +10,27 @@
  * 1920px viewport is 1080px tall and only 955px are available under the 125px
  * of strip and navbar.
  *
- * Two earlier resolutions were rejected. Capping the width kept the
- * proportions but left the banner centred and narrower than the viewport;
- * adding a blurred backdrop filled the gutters but still left the sharp
- * artwork narrow. The chosen resolution is object-fit: fill — full width,
- * current height, nothing cropped, and the artwork stretched horizontally by
- * whatever it takes. So this file no longer asserts undistorted proportions;
- * it asserts full width, no crop, and that the stretch is horizontal only and
- * confined to the widths where the height clamp is actually in force.
+ * Three resolutions were tried and rejected, each losing something: capping
+ * the width kept the proportions but left the banner centred and narrower
+ * than the viewport; a blurred backdrop filled the gutters but still left the
+ * sharp artwork narrow; object-fit: fill reached both edges but stretched the
+ * headline and the product packs by up to 20%.
+ *
+ * The settled contract gives up the third requirement instead. Full width and
+ * true proportions are absolute, so the height is simply whatever the ratio
+ * dictates — viewportWidth / 1.7768 — and on a short, wide screen the last
+ * stripe of the banner falls below the fold. That overflow is EXPECTED here
+ * and is asserted to be exactly what the ratio requires and not a pixel more,
+ * so a regression that pads the hero is still caught.
  *
  * Per width:
  *   - the slider box spans the viewport, at left: 0, with no overflow
- *   - the SHARP artwork spans it too: no gutters, no centred frame, and no
- *     blurred backdrop element anywhere in the slide
- *   - the complete banner is inside the viewport, below the navbar
+ *   - the artwork spans it too: no gutters, no centred frame, and no blurred
+ *     backdrop element anywhere in the slide
+ *   - the artwork is drawn at its exact source proportions: no object-fit:
+ *     fill, no stretch in either axis, at any width
+ *   - the hero is exactly as tall as the artwork's own ratio makes it
  *   - no content is cropped: the whole source frame is drawn
- *   - distortion is horizontal only, and is 1.00x wherever the box already
- *     matches the artwork's own shape (1024x768 and every mobile width)
  *   - the announcement bar and navbar are fully visible ABOVE the hero,
  *     with no overlap
  *   - the hero backdrop does not show below the artwork as a strip
@@ -81,6 +85,7 @@ const PROBE = `(() => {
     radius: sc.borderTopLeftRadius,
     shadow: sc.boxShadow,
     maxW: sc.maxWidth,
+    sliderH: Math.round(sr.height),
     sliderBottom: Math.round(sr.bottom),
     // Hero area below the artwork. This is where the old navy + network-svg
     // backdrop showed through as a dark band under every banner.
@@ -139,9 +144,14 @@ try {
 
     check(`@${w} slider box spans the full viewport width`,
       r.sliderW >= r.vw - 1 && r.sliderLeft === 0, `${r.sliderW}/${r.vw} at left=${r.sliderLeft}`);
-    check(`@${w} the whole banner is inside the viewport`,
-      r.sliderBottom <= r.vh && r.heroTop >= 0,
-      `banner bottom ${r.sliderBottom}, viewport ${r.vh}`);
+    // The hero is exactly as tall as the ratio makes it — no padding, no
+    // clamp. Whatever falls below the fold is therefore the unavoidable
+    // minimum, and is reported rather than treated as a defect.
+    const naturalH = Math.round(r.vw / 1.7768);
+    const belowFold = Math.max(0, r.sliderBottom - r.vh);
+    check(`@${w} hero height is exactly the artwork's own ratio`,
+      Math.abs(r.sliderH - naturalH) <= 2,
+      `${r.sliderH}px vs ${naturalH}px from the ratio` + (belowFold ? `; ${belowFold}px below the fold, as the ratio requires` : "; fully above the fold"));
     check(`@${w} no backdrop strip shows below the artwork`,
       r.heroBgImage === "none" && r.heroBeforeImage === "none",
       `bg ${r.heroBgColor} / ${r.heroBgImage.slice(0, 40)}, ::before ${r.heroBeforeImage.slice(0, 40)}`);
@@ -153,12 +163,12 @@ try {
     check(`@${w} no centred frame or blurred backdrop remains`,
       r.backdrops === 0 && r.frames === 0,
       `${r.backdrops} backdrop(s), ${r.frames} frame(s)`);
-    // The box only stops matching the artwork's shape where the height clamp
-    // bites. Everywhere else the stretch must be exactly 1.
-    const clamped = r.vh - r.heroTop < r.vw / 1.7768 - 1;
-    check(`@${w} distortion is horizontal only, and only where the height is clamped`,
-      r.fit === "fill" && r.stretchX >= 1 && (clamped || Math.abs(r.stretchX - 1) < 0.01),
-      `fit ${r.fit}, stretchX ${r.stretchX}, height ${clamped ? "clamped" : "unclamped"}`);
+    // The regression this guards: object-fit: fill squashed the headline and
+    // the product packs. stretchX is drawn-box-shape over source-file-shape,
+    // so 1.000 means a logo is still round.
+    check(`@${w} artwork is drawn at its exact source proportions`,
+      r.fit !== "fill" && Math.abs(r.stretchX - 1) < 0.005,
+      `fit ${r.fit}, shape ratio ${r.stretchX} (1.000 = undistorted)`);
     check(`@${w} no banner content is cropped`,
       r.clipped === 0 && r.letterbox === 0 && r.ratio === 1.7768,
       `clipped ${r.clipped}px, letterbox ${r.letterbox}px, source ratio ${r.ratio}`);

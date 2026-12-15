@@ -11,7 +11,7 @@ import { evaluate, goto, launch, pageConnection, screenshot, setViewport, sleep 
 const OUT = ".audit/hero";
 mkdirSync(OUT, { recursive: true });
 const SLIDE = Number(process.argv[2] ?? 0);
-const VPS = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [390, 844, true], [360, 800, true]];
+const VPS = [[1920, 1080], [1440, 900], [1366, 768], [1024, 768], [768, 1024, true], [390, 844, true]];
 
 const b = await launch();
 const p = await pageConnection(b.port);

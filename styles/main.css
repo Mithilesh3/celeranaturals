@@ -2589,39 +2589,18 @@ body[data-page="home"] .top-strip {
 }
 
 /*
- * Height budget: the slider spans the viewport edge to edge, and is never
- * taller than the space between the navbar and the fold.
+ * There is deliberately NO height clamp here, and no max-width.
  *
- * The budget is what keeps the bottom of the banner on screen. The artwork is
- * 1.7768:1, so at 100% width of a 1920px screen it would be 1080px tall —
- * taller than the whole 1080px viewport once the 125px of announcement strip
- * and navbar are taken out. The bottom of every banner (the trust-badge
- * strip, and the SHOP NOW pill on banner 2) fell below the fold, and
- * scrolling down to reach it slid the sticky navbar over the artwork's top.
+ * The box is 100% wide and exactly the artwork's own 1.7768:1 shape, at every
+ * viewport, so the banner is full-bleed and its proportions are untouched.
  *
- * This used to be expressed as a width cap, which held the height down but
- * left the banner centred and narrower than the viewport. It is a max-height
- * instead: the box is full width at every size, and the artwork fills it (see
- * .home-hero-art). So this rule now controls the hero's height and nothing
- * else — the width is always 100%.
- *
- * Scoped to >=900px because only short, wide screens have this problem.
- * Phones get the plain artwork ratio at full width, even though that makes
- * the banner taller than the budget, so they must not inherit the clamp —
- * including in landscape.
- *
- * svh, not vh: on mobile browsers vh is the tallest-possible viewport, which
- * would under-reserve while the URL bar is showing.
- *
- * --hero-chrome is published by home-hero.tsx from the real measured height
- * of the strip and navbar. The 125px fallback is the desktop value and keeps
- * the first paint correct before hydration.
+ * A max-height used to live here, to keep the bottom of the banner above the
+ * fold on short wide screens. It did that, but only by making the box wider
+ * than 1.7768:1, which then forced the artwork to be letterboxed, gutter-
+ * filled or stretched to cover it — and the stretch is what squashed the
+ * headline and the product packs. Proportions win over fold-fit: see
+ * .home-hero-art for the measured trade-off.
  */
-@media (min-width: 900px) {
-  .home-hero-slider {
-    max-height: calc(100svh - var(--hero-chrome, 125px));
-  }
-}
 
 .home-hero-track {
   display: flex;
@@ -2647,32 +2626,42 @@ body[data-page="home"] .top-strip {
 }
 
 /*
- * The artwork fills the slide box edge to edge: full viewport width, at the
- * height the slider has already been clamped to.
+ * Full width, natural height. Never object-fit: fill.
  *
- * object-fit: fill, deliberately. The box is wider than 1.7768:1 wherever the
- * height clamp is in force, so one of three things has to give — height,
- * completeness, or proportions. `contain` kept the proportions but left the
- * banner centred and narrower than the viewport; `cover` would keep the
- * proportions by cropping ~62px off the top and bottom, which is where the
- * headline and the trust-badge strip sit. `fill` is the explicit choice: the
- * banner spans the full width at the current height with every pixel of its
- * content still on screen, stretched horizontally to get there.
+ * `height: auto` is the whole fix: the rendered height is derived from the
+ * file's own 1672x941, so a logo stays round, the headline keeps its letter
+ * shapes and the product packs keep their proportions. The slider box is the
+ * same shape, so there is no letterbox and no gutter to fill — object-fit has
+ * nothing to correct and is set to contain only so that a future banner with
+ * a different ratio would letterbox rather than silently stretch.
  *
- * The stretch is only ever horizontal, and only on short wide screens where
- * the clamp bites. Measured: 1.13x at 1920x1080, 1.05x at 1440x900, 1.19x at
- * 1366x768, and exactly 1.00x (no distortion at all) at 1024x768 and on every
- * mobile width, where the box is already the artwork's own shape.
+ * THE TRADE-OFF, stated plainly because it is unavoidable:
  *
- * Because the image now fills the whole slide, the slide is once again the
- * positioning context for the Shop Now hotspots below, and their percentages
- * stretch with the artwork, so they stay over their pills.
+ * Full width + true proportions + the complete frame fixes the height at
+ * viewportWidth / 1.7768. On a short, wide screen that is taller than the
+ * space under the navbar, so the banner's last stripe sits just below the
+ * fold and needs a small scroll. Measured, with 125px of announcement strip
+ * and navbar above it:
+ *
+ *   1920x1080 -> 1081px tall, 126px below the fold
+ *   1440x900  ->  810px tall,  35px below the fold
+ *   1366x768  ->  769px tall, 126px below the fold
+ *   1024x768  ->  576px tall, fully above the fold
+ *   768 and every phone width -> fully above the fold
+ *
+ * The three ways to remove that scroll all cost something the brief rules
+ * out: cropping (object-fit: cover loses the trust strip and the SHOP NOW
+ * pill), stretching (object-fit: fill, which is what squashed the artwork),
+ * or narrowing the banner (centred image, with gutters). The only lossless
+ * fix is new artwork: re-exporting the three banners nearer 2.4:1, with the
+ * same elements re-laid-out on a wider canvas, would be 800px tall at 1920
+ * and clear the fold at full width with no distortion at all.
  */
 .home-hero-art {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: fill;
+  height: auto;
+  object-fit: contain;
 }
 
 .home-hero-shop-link {

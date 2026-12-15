@@ -58,9 +58,6 @@ const slides = [
  */
 const TALLEST_RATIO = Math.max(...slides.map((slide) => slide.height / slide.width));
 
-/** Width-to-height of the slider box, shared by the CSS height budget below. */
-const SLIDER_RATIO = 1 / TALLEST_RATIO;
-
 /** Autoplay cadence requested for the new banners. */
 const AUTO_ADVANCE_MS = 2000;
 const normalizePosition = (current: number) => {
@@ -82,36 +79,7 @@ export function HomeHero() {
   const [interactionTick, setInteractionTick] = useState(0);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const animationFrame = useRef<number | null>(null);
-  const sectionRef = useRef<HTMLElement | null>(null);
   const active = (position - 1 + slides.length) % slides.length;
-
-  /*
-   * Publishes the height of the page chrome above the hero (announcement strip
-   * + navbar) as --hero-chrome, which the stylesheet subtracts from the
-   * viewport to get the banner's height budget.
-   *
-   * Measured rather than hardcoded: the navbar is 93px on desktop and 67px on
-   * mobile and has been re-sized more than once, and a stale constant here
-   * would silently push the banner back under the fold. The CSS carries a
-   * fallback so the first paint is already close and this only corrects it.
-   */
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-    const publish = () => {
-      // offsetTop against the document: everything above the hero is in normal
-      // flow, so this is exactly the chrome height even though the header is
-      // sticky.
-      const chrome = section.getBoundingClientRect().top + window.scrollY;
-      section.style.setProperty("--hero-chrome", `${Math.max(0, Math.round(chrome))}px`);
-    };
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(document.documentElement);
-    const header = document.querySelector("header");
-    if (header) observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -183,7 +151,7 @@ export function HomeHero() {
   };
 
   return (
-    <section className="home-hero" aria-label="Celera Naturals featured banners" ref={sectionRef}>
+    <section className="home-hero" aria-label="Celera Naturals featured banners">
       {/*
         * The stage wraps the artwork and the two arrows.
         *
@@ -213,22 +181,16 @@ export function HomeHero() {
         data-hero-slider
         /*
          * The box is exactly the banner's own shape, so the artwork is never
-         * stretched, letterboxed or cropped.
+         * stretched, letterboxed or cropped. The height follows from the
+         * width at every viewport — nothing clamps it, which is what keeps
+         * the proportions true.
          *
          * aspect-ratio, not a vw calculation: `100vw` includes the classic
          * scrollbar, so on a desktop browser with one a vw-derived height is a
          * few pixels taller than the image and leaves a strip under the
          * banner. aspect-ratio measures this element's real width.
-         *
-         * --hero-ratio is the same number the other way up. The stylesheet
-         * multiplies the available height by it to work out how wide the
-         * banner may be and still fit below the navbar; keeping both values
-         * here means the shape is declared once, by the artwork.
          */
-        style={{
-          aspectRatio: `1 / ${TALLEST_RATIO}`,
-          ["--hero-ratio" as string]: `${SLIDER_RATIO}`,
-        }}
+        style={{ aspectRatio: `1 / ${TALLEST_RATIO}` }}
         onTouchStart={(event) => {
           const touch = event.touches[0];
           if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY };
