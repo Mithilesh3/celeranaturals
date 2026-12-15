@@ -39,6 +39,11 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
         if (response.status === 404) { setState("notfound"); return; }
         if (!response.ok) { setState("error"); return; }
         const data = await response.json();
+        if (!data?.order || !Array.isArray(data.order.items) || !data.order.amounts ||
+            !data.order.address || typeof data.order.orderId !== "string" ||
+            !["created", "pending", "paid", "failed", "cancelled"].includes(data.order.status)) {
+          setState("error"); return;
+        }
         setOrder(data.order as CustomerOrder);
         setEstimate((data.estimate ?? null) as EstimateWindow);
         setState("ready");
@@ -62,7 +67,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
   if (state === "error" || !order) {
     return (
       <main className="store-page site-redesign order-page"><div className="store-container">
-        <section className="store-empty-state"><h2>Could not load this order</h2><p>Please try again in a moment.</p><Link className="store-button store-button-secondary" href="/account">Go to your orders</Link></section>
+        <section className="store-empty-state"><h2>Could not load this order</h2><p>Please refresh the page or check your orders in your account.</p><Link className="store-button store-button-secondary" href="/account">Go to your orders</Link></section>
       </div></main>
     );
   }

@@ -28,14 +28,14 @@ export async function GET(request: Request) {
   const [total, today, paid, subscribers, customers] = await Promise.all([
     orders.count().get(),
     orders.where("createdAt", ">=", todayIso).count().get(),
-    orders.where("status", "==", "paid").count().get(),
+    orders.where("status", "==", "paid").where("paymentVerified", "==", true).count().get(),
     db.collection(NEWSLETTER_COLLECTION).where("status", "==", "subscribed").count().get(),
     countCustomers().catch(() => 0),
   ]);
 
   // Fulfilment buckets need the field, and legacy docs have none, so this reads
   // only paid orders — the set an operator actually works through.
-  const paidDocs = await orders.where("status", "==", "paid").limit(500).get();
+  const paidDocs = await orders.where("status", "==", "paid").where("paymentVerified", "==", true).limit(500).get();
   let awaitingPacking = 0;
   let awaitingShipment = 0;
   for (const doc of paidDocs.docs) {

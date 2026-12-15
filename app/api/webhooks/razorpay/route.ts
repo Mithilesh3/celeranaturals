@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
-import { verifyWebhookSignature } from "../../../../lib/razorpay";
+import { fetchRazorpayPayment, verifyWebhookSignature } from "../../../../lib/razorpay";
 import { ORDERS_COLLECTION, type Order, type OrderStatus } from "../../../../lib/orders";
+import { decidePayment, isDuplicatePaidCallback } from "../../../../lib/payment-reconciliation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,12 +35,21 @@ export async function POST(request: Request) {
   const rzpPaymentId = entity?.id;
   if (!rzpOrderId || !rzpPaymentId) return NextResponse.json({ received: true, ignored: "no payment entity" });
 
-  const nextStatus: OrderStatus | null =
-    event.event === "payment.captured" ? "paid"
-    : event.event === "payment.failed" ? "failed"
-    : null;
-  // Acknowledge unhandled events so Razorpay stops retrying them.
-  if (!nextStatus) return NextResponse.json({ received: true, ignored: event.event ?? "unknown" });
+  // Acknowledge unrelated events. The signed event is a prompt to reconcile,
+  // while the authenticated Razorpay API is authoritative for payment state.
+  if (event.event !== "payment.captured" && event.event !== "payment.failed") {
+    return NextResponse.json({ received: true, ignored: event.event ?? "unknown" });
+  }
+
+  let payment;
+  try {
+    payment = await fetchRazorpayPayment(rzpPaymentId);
+  } catch {
+    return NextResponse.json({ error: "Could not confirm payment with Razorpay." }, { status: 503 });
+  }
+  if (payment.id !== rzpPaymentId || payment.order_id !== rzpOrderId) {
+    return NextResponse.json({ error: "Payment does not match webhook order." }, { status: 400 });
+  }
 
   const db = adminDb();
   const matches = await db.collection(ORDERS_COLLECTION).where("razorpayOrderId", "==", rzpOrderId).limit(1).get();
@@ -51,10 +61,19 @@ export async function POST(request: Request) {
     if (!snapshot.exists) return;
     const order = snapshot.data() as Order;
     // Terminal states are never rewritten, which makes retries a no-op.
-    if (order.status === "paid" || order.status === "cancelled") return;
+    if (order.status === "cancelled") return;
+    const decision = decidePayment(payment, rzpPaymentId, rzpOrderId, order.amounts?.total);
+    if (decision === "mismatch") return;
+    const nextStatus: OrderStatus | null = decision === "paid" ? "paid"
+      : decision === "failed" ? "failed" : null;
+    if (!nextStatus) return;
+    if (isDuplicatePaidCallback(order.status, order.razorpayPaymentId, rzpPaymentId)) return;
+    // Never let a different callback overwrite an already captured payment.
+    if (order.status === "paid") return;
     tx.update(ref, {
       status: nextStatus,
       razorpayPaymentId: rzpPaymentId,
+      ...(nextStatus === "paid" ? { paymentVerified: true, paymentVerifiedAt: new Date().toISOString() } : {}),
       updatedAt: new Date().toISOString(),
     });
   });

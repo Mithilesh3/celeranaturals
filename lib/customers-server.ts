@@ -13,9 +13,7 @@ import type { CustomerSummary, OrphanOrderGroup, ProfileEvent } from "./customer
  * store. Anonymous visitors are not customers and are not counted here; there
  * is no analytics integration, so visitor numbers are simply not reported.
  *
- * Spending is aggregated from orders whose stored status is "paid", which is
- * only ever set by verified Razorpay signature checking. A client-claimed
- * amount cannot influence these totals.
+ * Spending includes only payments reconciled against Razorpay's server API.
  */
 
 /** Bounded so one request cannot pull an unbounded account list into memory. */
@@ -46,7 +44,7 @@ export async function aggregateOrdersByUser(): Promise<{ map: Map<string, OrderA
     const entry = map.get(order.userId) ?? emptyAggregate();
     entry.orderCount += 1;
     // Only verified-paid orders contribute to money figures.
-    if (order.status === "paid") {
+    if (order.status === "paid" && order.paymentVerified === true) {
       entry.paidOrderCount += 1;
       entry.totalSpent += order.amounts?.total ?? 0;
     }
@@ -190,7 +188,7 @@ export async function getCustomer(uid: string) {
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
     .map((order) => {
       aggregate.orderCount += 1;
-      if (order.status === "paid") {
+      if (order.status === "paid" && order.paymentVerified === true) {
         aggregate.paidOrderCount += 1;
         aggregate.totalSpent += order.amounts?.total ?? 0;
       }
@@ -199,7 +197,7 @@ export async function getCustomer(uid: string) {
         orderId: order.orderId,
         createdAt: order.createdAt,
         total: order.amounts?.total ?? 0,
-        status: order.status,
+        status: order.status === "paid" && order.paymentVerified !== true ? "pending" : order.status,
         fulfilment: currentFulfilment(order.fulfilment),
       };
     });

@@ -661,7 +661,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                   <div><dt>Customer</dt><dd>{order.address?.fullName || "—"}</dd></div>
                   <div><dt>Phone</dt><dd>{formatPhone(order.address?.phone || order.phone)}</dd></div>
                   <div><dt>Payment method</dt><dd>{order.paymentMethod === "cod" ? "Cash on delivery" : "Razorpay"}</dd></div>
-                  <div><dt>Payment status</dt><dd><em className={`status-badge status-badge--${order.status}`}>{STATUS_LABEL[order.status]}</em> <small>verified by signature only</small></dd></div>
+                  <div><dt>Payment status</dt><dd><em className={`status-badge status-badge--${order.status}`}>{STATUS_LABEL[order.status]}</em>{order.paymentVerified && <small> verified with Razorpay</small>}</dd></div>
                   {order.razorpayPaymentId && <div><dt>Razorpay payment</dt><dd className="admin-mono">{order.razorpayPaymentId}</dd></div>}
                   {order.tracking && (
                     <div><dt>Tracking</dt><dd>

@@ -193,7 +193,13 @@ export default function CheckoutPage() {
             });
             const verified = await verifyResponse.json();
             if (!verifyResponse.ok) { setError(verified.error ?? "Payment verification failed."); return; }
-            // Only a verified server response may clear the cart.
+            if (verified.status !== "paid") {
+              if (verified.status === "failed") setError("Razorpay reports that this payment failed. Your cart is still available.");
+              else setWarning("Payment is still being confirmed. Your cart is untouched; check this order again shortly.");
+              if (verified.orderId) router.replace(`/order/${verified.orderId}`);
+              return;
+            }
+            // Only a captured and server-verified payment may clear the cart.
             cart.forEach((row) => removeFromCart(row.id));
             router.replace(`/order/${verified.orderId}`);
           } catch {

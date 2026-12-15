@@ -22,7 +22,8 @@ export async function GET(request: Request) {
   const search = (url.searchParams.get("q") ?? "").trim().toLowerCase();
 
   let query = adminDb().collection(ORDERS_COLLECTION).orderBy("createdAt", "desc");
-  if (payment && payment !== "all") query = query.where("status", "==", payment);
+  if (payment === "paid") query = query.where("status", "==", "paid").where("paymentVerified", "==", true);
+  else if (payment && payment !== "all") query = query.where("status", "==", payment);
   if (cursor) query = query.startAfter(cursor);
 
   // One extra doc tells us whether another page exists without a second query.
@@ -38,7 +39,8 @@ export async function GET(request: Request) {
       customer: order.address?.fullName ?? "",
       phone: order.phone ?? "",
       total: order.amounts?.total ?? 0,
-      payment: order.status,
+      payment: order.status === "paid" && (order as Order & { paymentVerified?: boolean }).paymentVerified !== true
+        ? "pending" : order.status,
       fulfilment: currentFulfilment(order.fulfilment),
     };
   });

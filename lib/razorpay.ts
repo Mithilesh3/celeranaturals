@@ -30,6 +30,33 @@ function authHeader(): string {
 }
 
 export type RazorpayOrder = { id: string; amount: number; currency: string; status: string };
+export type RazorpayPayment = {
+  id: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+  status: "created" | "authorized" | "captured" | "refunded" | "failed" | string;
+};
+
+async function razorpayRequest<T>(path: string): Promise<T> {
+  const response = await fetch(`${RAZORPAY_API}${path}`, {
+    headers: { Authorization: authHeader() },
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`Razorpay request failed with status ${response.status}`);
+  return response.json() as Promise<T>;
+}
+
+/** Fetch payment state directly from Razorpay; callback fields are not authoritative. */
+export function fetchRazorpayPayment(paymentId: string): Promise<RazorpayPayment> {
+  return razorpayRequest<RazorpayPayment>(`/payments/${encodeURIComponent(paymentId)}`);
+}
+
+/** Razorpay returns all payments associated with an order, including retries. */
+export async function fetchRazorpayOrderPayments(orderId: string): Promise<RazorpayPayment[]> {
+  const result = await razorpayRequest<{ items?: RazorpayPayment[] }>(`/orders/${encodeURIComponent(orderId)}/payments`);
+  return Array.isArray(result.items) ? result.items : [];
+}
 
 export async function createRazorpayOrder(amount: Paise, receipt: string): Promise<RazorpayOrder> {
   const response = await fetch(`${RAZORPAY_API}/orders`, {
@@ -41,7 +68,11 @@ export async function createRazorpayOrder(amount: Paise, receipt: string): Promi
   if (!response.ok) {
     throw new Error(`Razorpay order creation failed with status ${response.status}`);
   }
-  return (await response.json()) as RazorpayOrder;
+  const order = (await response.json()) as RazorpayOrder;
+  if (!order?.id || order.amount !== amount || order.currency !== "INR") {
+    throw new Error("Razorpay returned an order that does not match the requested charge.");
+  }
+  return order;
 }
 
 /** Constant-time compare so a mismatch cannot be probed by timing. */

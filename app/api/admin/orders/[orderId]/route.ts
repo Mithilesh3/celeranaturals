@@ -25,7 +25,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   if (!snapshot.exists) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
   const order = snapshot.data() as StoredOrder;
-  return NextResponse.json({ order: { ...order, fulfilment: currentFulfilment(order.fulfilment) } });
+  return NextResponse.json({ order: {
+    ...order,
+    status: order.status === "paid" && order.paymentVerified !== true ? "pending" : order.status,
+    fulfilment: currentFulfilment(order.fulfilment),
+  } });
 }
 
 /**

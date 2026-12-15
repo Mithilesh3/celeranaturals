@@ -118,6 +118,9 @@ export type Order = {
   paymentMethod: PaymentMethod;
   razorpayOrderId: string | null;
   razorpayPaymentId: string | null;
+  /** Set only after Razorpay's server API confirms a captured, matching payment. */
+  paymentVerified?: boolean;
+  paymentVerifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -162,7 +165,9 @@ export function toCustomerOrder(stored: StoredOrder): CustomerOrder {
     coupon: stored.coupon ?? null,
     address: stored.address,
     phone: stored.phone,
-    status: stored.status,
+    // Historical `paid` values predate server-side capture reconciliation.
+    // Do not present them as confirmed until the provider record is checked.
+    status: stored.status === "paid" && stored.paymentVerified !== true ? "pending" : stored.status,
     paymentMethod: stored.paymentMethod,
     razorpayOrderId: stored.razorpayOrderId,
     razorpayPaymentId: stored.razorpayPaymentId,
