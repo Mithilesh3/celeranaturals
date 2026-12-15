@@ -6,7 +6,7 @@ import { adminDb, isAdminConfigured, missingAdminKeys } from "../../../../lib/fi
 import { createRazorpayOrder, isRazorpayConfigured, razorpayKeyId, razorpaySecretIsPublic } from "../../../../lib/razorpay";
 import { buildAmounts, rupeesToPaise } from "../../../../lib/money";
 import { ORDERS_COLLECTION, normalizeAddress, validateAddress, type Order, type OrderAddress, type OrderItem, type StoredOrder } from "../../../../lib/orders";
-import { applyCoupon } from "../../../../lib/coupons";
+import { FREE_ORDER_LIMIT, applyCoupon } from "../../../../lib/coupons";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const user = await requireUser(request);
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
-  let body: { items?: CartLine[]; address?: Partial<OrderAddress>; expectedTotal?: number; couponCode?: string };
+  let body: { items?: CartLine[]; address?: Partial<OrderAddress>; expectedTotal?: number; couponCode?: string; preview?: boolean; requestId?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Malformed request." }, { status: 400 }); }
 
   const lines = Array.isArray(body.items) ? body.items : [];
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   // fields nor oversized strings can reach the stored snapshot.
   const address = normalizeAddress(body.address);
   const addressProblems = validateAddress(address);
-  if (addressProblems.length) return NextResponse.json({ error: addressProblems.join(" ") }, { status: 400 });
+  if (body.preview !== true && addressProblems.length) return NextResponse.json({ error: addressProblems.join(" ") }, { status: 400 });
 
   // Quantities are validated before any catalogue lookup.
   const wanted: Array<{ id: string; qty: number }> = [];
@@ -113,12 +113,23 @@ export async function POST(request: Request) {
   const ref = db.collection(ORDERS_COLLECTION).doc();
   const now = new Date().toISOString();
 
-  let razorpayOrderId: string;
-  try {
-    const rzp = await createRazorpayOrder(amounts.total, ref.id);
-    razorpayOrderId = rzp.id;
-  } catch {
-    return NextResponse.json({ error: "Could not reach the payment provider. Please try again." }, { status: 502 });
+  const free = applied?.code === "CELERA100" && amounts.total === 0 && subtotal > 0 && applied.discount === subtotal;
+  const campaign = db.collection("couponRedemptions").doc("CELERA100");
+  const exhausted = () => NextResponse.json({ error: "This coupon has reached its redemption limit." }, { status: 409 });
+  if (body.preview === true) {
+    if (!applied) return NextResponse.json({ error: "Enter a coupon code." }, { status: 400 });
+    if (free && ((await campaign.get()).get("uses") ?? 0) >= FREE_ORDER_LIMIT) return exhausted();
+    return NextResponse.json({ amounts, coupon: applied });
+  }
+  if (amounts.total <= 0 && !free) return NextResponse.json({ error: "Invalid order total." }, { status: 400 });
+  let razorpayOrderId: string | null = null;
+  if (!free) {
+    try {
+      const rzp = await createRazorpayOrder(amounts.total, ref.id);
+      razorpayOrderId = rzp.id;
+    } catch {
+      return NextResponse.json({ error: "Could not reach the payment provider. Please try again." }, { status: 502 });
+    }
   }
 
   const order: StoredOrder = {
@@ -129,17 +140,35 @@ export async function POST(request: Request) {
     coupon: applied,
     address,
     phone: user.phoneNumber ?? address.phone ?? "",
-    status: "created",
-    paymentMethod: "razorpay",
+    status: free ? "free" : "created",
+    paymentMethod: free ? "coupon" : "razorpay",
     razorpayOrderId,
     razorpayPaymentId: null,
     // Fulfilment starts explicitly, independent of payment. Older orders have
     // no such field and are read as "pending" by currentFulfilment.
-    fulfilment: "pending",
-    fulfilmentHistory: [],
+    fulfilment: free ? "confirmed" : "pending",
+    fulfilmentHistory: free ? [{ status: "confirmed", at: now, byUid: "Coupon checkout", byEmail: null, byPhone: null }] : [],
     createdAt: now,
     updatedAt: now,
   };
+  if (free) {
+    if (body.expectedTotal !== 0 || typeof body.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(body.requestId)) {
+      return NextResponse.json({ error: "Please apply the coupon again." }, { status: 400 });
+    }
+    const claim = campaign.collection("requests").doc(body.requestId);
+    const orderId = await db.runTransaction(async tx => {
+      const previous = await tx.get(claim);
+      if (previous.exists) return previous.get("uid") === user.uid ? previous.get("orderId") : null;
+      const uses = (await tx.get(campaign)).get("uses") ?? 0;
+      if (!Number.isSafeInteger(uses) || uses < 0 || uses >= FREE_ORDER_LIMIT) return null;
+      tx.create(ref, order);
+      tx.create(claim, { uid: user.uid, orderId: ref.id, at: now });
+      tx.set(campaign, { uses: uses + 1 }, { merge: true });
+      return ref.id;
+    });
+    if (!orderId) return exhausted();
+    return NextResponse.json({ orderId, amount: 0, status: "free" });
+  }
   await ref.set(order);
 
   return NextResponse.json({

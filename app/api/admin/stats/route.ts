@@ -35,9 +35,10 @@ export async function GET(request: Request) {
   ]);
 
   // Fulfilment buckets need the field, and legacy docs have none, so this reads
-  // only paid orders — the set an operator actually works through.
+  // verified payments and fully discounted orders awaiting delivery.
   const paidDocs = await orders.where("status", "==", "paid").where("paymentVerified", "==", true).limit(500 + archived.size).get();
-  const activePaid = paidDocs.docs.filter(doc => doc.get("archived") !== true);
+  const freeDocs = await orders.where("status", "==", "free").limit(500 + archived.size).get();
+  const activePaid = [...paidDocs.docs, ...freeDocs.docs].filter(doc => doc.get("archived") !== true);
   let awaitingPacking = 0;
   let awaitingShipment = 0;
   for (const doc of activePaid.slice(0, 500)) {

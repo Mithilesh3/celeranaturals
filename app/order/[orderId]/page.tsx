@@ -42,7 +42,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
         const data = await response.json();
         if (!data?.order || !Array.isArray(data.order.items) || !data.order.amounts ||
             !data.order.address || typeof data.order.orderId !== "string" ||
-            !["created", "pending", "paid", "failed", "cancelled"].includes(data.order.status)) {
+            !["free", "created", "pending", "paid", "failed", "cancelled"].includes(data.order.status)) {
           setState("error"); return;
         }
         if (cancelled) return;
@@ -86,6 +86,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
   }
 
   const paid = order.status === "paid";
+  const confirmed = paid || order.status === "free";
   const failed = order.status === "failed" || order.status === "cancelled";
   // Images are looked up for presentation only; names and prices stay snapshotted.
   const summaryLines: SummaryLine[] = order.items.map((item) => ({
@@ -99,11 +100,11 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
   return (
     <main className="store-page site-redesign order-page">
       <div className="store-container">
-        <section className={`order-hero order-hero--${paid ? "paid" : failed ? "failed" : "pending"}`}>
-          <span className="order-hero__mark" aria-hidden="true">{paid ? "✓" : failed ? "!" : "…"}</span>
-          <h1>{order.fulfilment === "cancelled" ? "Order cancelled" : paid ? "Order confirmed" : STATUS_LABEL[order.status]}</h1>
+        <section className={`order-hero order-hero--${confirmed ? "paid" : failed ? "failed" : "pending"}`}>
+          <span className="order-hero__mark" aria-hidden="true">{confirmed ? "✓" : failed ? "!" : "…"}</span>
+          <h1>{order.fulfilment === "cancelled" ? "Order cancelled" : confirmed ? "Order confirmed" : STATUS_LABEL[order.status]}</h1>
           <p>
-            {order.fulfilment === "cancelled" ? "This order was cancelled." : paid ? "Thank you. We have received your payment."
+            {order.fulfilment === "cancelled" ? "This order was cancelled." : order.status === "free" ? "Your coupon covered the full order. No payment was required." : paid ? "Thank you. We have received your payment."
               : failed ? "Payment was not confirmed. Check your account before retrying."
               : "Payment has not yet been verified. Check this order before retrying."}
           </p>
@@ -129,7 +130,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
               <dl className="detail-list">
                 <div><dt>Order date</dt><dd>{formatIST(order.createdAt)}</dd></div>
                 <div><dt>Items</dt><dd>{order.items.reduce((sum, item) => sum + item.qty, 0)}</dd></div>
-                <div><dt>Payment method</dt><dd>{order.paymentMethod === "cod" ? "Cash on delivery" : "Razorpay"}</dd></div>
+                <div><dt>Payment method</dt><dd>{order.paymentMethod === "coupon" ? "Coupon" : order.paymentMethod === "cod" ? "Cash on delivery" : "Razorpay"}</dd></div>
                 {/* Payment and fulfilment are independent; both are shown. */}
                 <div><dt>Payment status</dt><dd><span className={`status-badge status-badge--${order.status}`}>{STATUS_LABEL[order.status]}</span></dd></div>
               </dl>

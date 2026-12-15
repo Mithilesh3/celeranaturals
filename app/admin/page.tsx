@@ -9,7 +9,7 @@ import { useAuth } from "../components/auth-context";
 import { getFirebaseAuth } from "../components/firebase";
 import { formatINR } from "../../lib/money";
 import {
-  STATUS_LABEL, addressLines, formatIST, hasAddressDetails, normalizeAddress, validateAddress,
+  couponCoversOrder, STATUS_LABEL, addressLines, formatIST, hasAddressDetails, normalizeAddress, validateAddress,
   type Order, type OrderAddress, type StoredOrder,
 } from "../../lib/orders";
 import {
@@ -421,6 +421,7 @@ function Orders({ compact = false }: { compact?: boolean }) {
             <select id="admin-payment-filter" value={payment} onChange={(event) => { setPayment(event.target.value); setCursor(null); }}>
               <option value="all">All payments</option>
               <option value="paid">Paid</option>
+              <option value="free">No payment required</option>
               <option value="created">Awaiting payment</option>
               <option value="failed">Failed</option>
               <option value="cancelled">Cancelled</option>
@@ -628,7 +629,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
     ...(reason.trim() ? [] : ["A reason for the change is required."]),
   ];
 
-  const locked = order?.paymentMethod !== "cod" && (order?.status !== "paid" || !order.paymentVerified);
+  const locked = !!order && !couponCoversOrder(order) && order.paymentMethod !== "cod" && (order?.status !== "paid" || !order.paymentVerified);
   const addressEditable = order
     ? !["shipped", "delivered", "cancelled"].includes(order.fulfilment)
     : false;
@@ -661,7 +662,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                 <dl className="admin-detail">
                   <div><dt>Customer</dt><dd>{order.address?.fullName || "—"}</dd></div>
                   <div><dt>Phone</dt><dd>{formatPhone(order.address?.phone || order.phone)}</dd></div>
-                  <div><dt>Payment method</dt><dd>{order.paymentMethod === "cod" ? "Cash on delivery" : "Razorpay"}</dd></div>
+                  <div><dt>Payment method</dt><dd>{order.paymentMethod === "coupon" ? "Coupon" : order.paymentMethod === "cod" ? "Cash on delivery" : "Razorpay"}</dd></div>
                   <div><dt>Payment status</dt><dd><em className={`status-badge status-badge--${order.status}`}>{STATUS_LABEL[order.status]}</em>{order.paymentVerified && <small> verified with Razorpay</small>}</dd></div>
                   {order.razorpayPaymentId && <div><dt>Razorpay payment</dt><dd className="admin-mono">{order.razorpayPaymentId}</dd></div>}
                   {order.tracking && (
@@ -923,7 +924,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                         onClick={() => { setTarget("cancelled"); setConfirming(true); }}>Cancel this order…</button>
                     )
                   )}
-                  <p className="admin-note">Payment status cannot be changed here. It is set only by verified Razorpay confirmation.</p>
+                  <p className="admin-note">Payment status is managed automatically.</p>
                 </div>
             </div>
           </>

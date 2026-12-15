@@ -10,7 +10,7 @@ import {
 const stageLabel = (stage: DeliveryStageKey) =>
   DELIVERY_STAGES.find((entry) => entry.key === stage)?.label ?? stage;
 import { adminDb, isAdminConfigured } from "../../../../../lib/firebase-admin";
-import { visibleFulfilment, ORDERS_COLLECTION, type StoredOrder } from "../../../../../lib/orders";
+import { couponCoversOrder, visibleFulfilment, ORDERS_COLLECTION, type StoredOrder } from "../../../../../lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,7 +102,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ or
       if (order.archived || next === "confirmed") {
         return { http: 409, error: "Order confirmation is automatic after payment verification." };
       }
-      if ((next !== "cancelled" || wantsTracking || trackingUrl) && order.paymentMethod !== "cod" &&
+      if ((next !== "cancelled" || wantsTracking || trackingUrl) && order.paymentMethod !== "cod" && !couponCoversOrder(order) &&
           (order.status !== "paid" || order.paymentVerified !== true)) {
         return { http: 409, error: "Payment must be verified before delivery." };
       }

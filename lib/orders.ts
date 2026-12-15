@@ -2,10 +2,10 @@ import type { Amounts, Paise } from "./money";
 import { currentFulfilment, type FulfilmentEvent, type FulfilmentStatus, type Tracking } from "./fulfilment";
 import type { OrderDeliveryEstimate } from "./delivery-estimate";
 
-export type OrderStatus = "created" | "pending" | "paid" | "failed" | "cancelled";
+export type OrderStatus = "free" | "created" | "pending" | "paid" | "failed" | "cancelled";
 
 /** COD is modelled from day one; it is deliberately not offered in the UI yet. */
-export type PaymentMethod = "razorpay" | "cod";
+export type PaymentMethod = "coupon" | "razorpay" | "cod";
 
 /**
  * Name and price are snapshotted at order time. An order must never be
@@ -157,9 +157,15 @@ export type CustomerOrder = Order & {
   estimatedDeliveryDate: string | null;
 };
 
+export function couponCoversOrder(order: Order): boolean {
+  return order.paymentMethod === "coupon" && order.status === "free" &&
+    order.amounts?.total === 0 && order.amounts.subtotal > 0 &&
+    order.coupon?.discount === order.amounts.subtotal && order.amounts.discount === order.amounts.subtotal;
+}
+
 export function visibleFulfilment(order: StoredOrder): FulfilmentStatus {
   const stage = currentFulfilment(order.fulfilment);
-  if (stage === "cancelled" || order.paymentMethod === "cod") return stage;
+  if (stage === "cancelled" || order.paymentMethod === "cod" || couponCoversOrder(order)) return stage;
   if (order.status !== "paid" || order.paymentVerified !== true) return "pending";
   return stage === "pending" ? "confirmed" : stage;
 }
@@ -225,6 +231,7 @@ export function formatIST(iso: string): string {
 }
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
+  free: "No payment required",
   created: "Awaiting payment",
   pending: "Payment processing",
   paid: "Paid",

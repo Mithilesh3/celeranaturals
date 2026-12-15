@@ -25,13 +25,10 @@ export type Coupon = {
   label: string;
 };
 
-/**
- * Intentionally empty. No coupon codes have been supplied for this store yet,
- * and inventing one would mean shipping a discount nobody authorised.
- * Add real entries here, for example:
- *   { code: "WELCOME10", type: "percent", value: 10, label: "10% off your order" }
- */
-export const COUPONS: Coupon[] = [];
+export const COUPONS: Coupon[] = [
+  { code: "CELERA100", type: "percent", value: 100, label: "100% off your order" },
+];
+export const FREE_ORDER_LIMIT = 10;
 
 export const normalizeCouponCode = (raw: string) => raw.trim().toUpperCase();
 

@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
 
   let order;
   try {
-    const validStatuses = ["created", "pending", "paid", "failed", "cancelled"];
+    const validStatuses = ["free", "created", "pending", "paid", "failed", "cancelled"];
     const amounts = stored.amounts as unknown as Record<string, unknown> | undefined;
     const itemList = stored.items as unknown;
     const amountKeys = ["subtotal", "shipping", "tax", "total"];
@@ -54,7 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   // estimate is unavailable rather than guessing one.
   const estimate = deliveryEstimate({
     createdAt: order.createdAt,
-    paid: order.status === "paid",
+    paid: order.status === "paid" || order.status === "free",
     fulfilment: order.fulfilment,
     shippedAt: order.tracking?.at ?? null,
   });

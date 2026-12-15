@@ -132,10 +132,35 @@ export default function CheckoutPage() {
     image: line.product.image,
   }));
 
+  const cartKey = JSON.stringify(cart.map(({id, qty}) => [id, qty]));
+  const [quote, setQuote] = useState<{ key: string; amounts: typeof amounts; requestId: string } | null>(null);
+  const preview = quote?.key === cartKey ? quote : null;
+  const payable = preview?.amounts ?? amounts;
+  const needsApply = !!coupon.trim() && !preview;
+
+  async function applyCode() {
+    if (inFlight.current || !coupon.trim()) return;
+    inFlight.current = true;
+    setBusy(true); setCouponError(""); setError(""); setWarning("");
+    try {
+      const token = await getFirebaseAuth().currentUser?.getIdToken();
+      if (!token) { openAuth({ returnTo: "/checkout" }); return; }
+      const response = await fetch("/api/orders/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ items: cart.map(({id, qty}) => ({id, qty})), couponCode: coupon.trim(), preview: true }),
+      });
+      const data = await response.json();
+      if (!response.ok) { setCouponError(data.error || "Could not apply coupon."); return; }
+      setQuote({ key: cartKey, amounts: data.amounts, requestId: crypto.randomUUID() });
+    } catch { setCouponError("Could not check the coupon. Please try again."); }
+    finally { inFlight.current = false; setBusy(false); }
+  }
+
   const addressInvalid = addressIncomplete(address);
 
   const pay = useCallback(async () => {
-    if (inFlight.current) return;
+    if (inFlight.current || needsApply) return;
     inFlight.current = true;
     setBusy(true); setError(""); setWarning("");
     // Set only once the Razorpay modal has taken over the flow.
@@ -152,9 +177,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           items: cart.map((row) => ({ id: row.id, qty: row.qty })),
           address,
-          // No expectedTotal when a coupon is in play: the server is the only
-          // thing that knows what the code is worth.
-          ...(coupon.trim() ? { couponCode: coupon.trim() } : { expectedTotal: amounts.total }),
+          expectedTotal: payable.total,
+          ...(preview ? { couponCode: coupon.trim(), requestId: preview.requestId } : {}),
         }),
       });
       const created = await createResponse.json();
@@ -165,6 +189,12 @@ export default function CheckoutPage() {
         return;
       }
 
+      if (created.status === "free" && created.amount === 0 && preview && created.orderId) {
+        cart.forEach(row => removeFromCart(row.id));
+        router.replace("/order/" + encodeURIComponent(created.orderId));
+        return;
+      }
+      if (payable.total === 0) { setError("Could not confirm the free order."); return; }
       const ok = await loadRazorpay();
       if (!ok || !window.Razorpay) { setError("Could not load the payment window. Check your connection and retry."); return; }
 
@@ -224,7 +254,7 @@ export default function CheckoutPage() {
         setBusy(false);
       }
     }
-  }, [cart, address, amounts.total, user, openAuth, removeFromCart, router]);
+  }, [cart, address, payable.total, coupon, preview, needsApply, user, openAuth, removeFromCart, router]);
 
   return (
     <main className="store-page site-redesign checkout-page">
@@ -286,7 +316,7 @@ export default function CheckoutPage() {
               </section>
 
               <div className="checkout-aside">
-                <OrderSummaryCard items={summaryLines} amounts={amounts} totalLabel="Total payable">
+                <OrderSummaryCard items={summaryLines} amounts={payable} couponLabel={preview ? coupon.trim() : undefined} totalLabel="Total payable">
                   <div className="coupon-field">
                     <label htmlFor="coupon-code">Coupon code</label>
                     <div className="coupon-field__row">
@@ -303,10 +333,11 @@ export default function CheckoutPage() {
                         disabled={busy}
                         aria-describedby="coupon-status"
                         aria-invalid={Boolean(couponError)}
-                        onChange={(event) => { setCoupon(event.target.value.toUpperCase()); setCouponError(""); }}
+                        onChange={(event) => { setQuote(null); setCoupon(event.target.value.toUpperCase()); setCouponError(""); }}
                       />
+                      {needsApply && <button className="coupon-field__clear" type="button" disabled={busy} onClick={() => void applyCode()}>Apply</button>}
                       {coupon.trim() && (
-                        <button type="button" className="coupon-field__clear" disabled={busy} onClick={() => { setCoupon(""); setCouponError(""); }}>
+                        <button type="button" className="coupon-field__clear" disabled={busy} onClick={() => { setQuote(null); setCoupon(""); setCouponError(""); }}>
                           Clear
                         </button>
                       )}
@@ -314,13 +345,13 @@ export default function CheckoutPage() {
                     <p id="coupon-status" className="coupon-field__status" role="status" aria-live="polite">
                       {couponError
                         ? <span className="phone-auth-error">{couponError}</span>
-                        : "The code is checked and applied when you pay."}
+                        : preview ? "Coupon applied. You save " + formatINR(payable.discount) : "Enter your code and select Apply."}
                     </p>
                   </div>
                 </OrderSummaryCard>
 
-                <button className="store-button store-button-primary pay-button" type="button" disabled={busy || addressInvalid} onClick={() => void pay()}>
-                  {busy ? "Processing…" : <><LockIcon />Pay {formatINR(amounts.total)} securely</>}
+                <button className="store-button store-button-primary pay-button" type="button" disabled={busy || (!needsApply && addressInvalid)} onClick={() => needsApply ? void applyCode() : void pay()}>
+                  {busy ? "Processing…" : needsApply ? "Apply coupon" : preview && payable.total === 0 ? "Place free order" : <><LockIcon />Pay {formatINR(payable.total)} securely</>}
                 </button>
 
                 {addressInvalid && !busy && (
@@ -334,7 +365,7 @@ export default function CheckoutPage() {
 
                 <div className="trust-note">
                   <LockIcon />
-                  <p>Payments are processed by <strong>Razorpay</strong>. Card details are entered on Razorpay&rsquo;s secure window and never reach our servers.</p>
+                  <p>{preview && payable.total === 0 ? "No payment is required for this order." : <>Payments are processed by <strong>Razorpay</strong>. Card details are entered on Razorpay&rsquo;s secure window and never reach our servers.</>}</p>
                 </div>
               </div>
             </div>
