@@ -35,6 +35,8 @@ export type RazorpayPayment = {
   order_id: string;
   amount: number;
   currency: string;
+  captured?: boolean;
+  amount_refunded?: number;
   status: "created" | "authorized" | "captured" | "refunded" | "failed" | string;
 };
 
@@ -42,6 +44,7 @@ async function razorpayRequest<T>(path: string): Promise<T> {
   const response = await fetch(`${RAZORPAY_API}${path}`, {
     headers: { Authorization: authHeader() },
     cache: "no-store",
+    signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error(`Razorpay request failed with status ${response.status}`);
   return response.json() as Promise<T>;
@@ -84,7 +87,7 @@ function safeEqualHex(a: string, b: string): boolean {
 }
 
 /**
- * The only thing that may mark an order paid.
+ * Authenticate checkout before independently checking capture.
  * signature == HMAC_SHA256(`${razorpayOrderId}|${razorpayPaymentId}`, KEY_SECRET)
  */
 export function verifyPaymentSignature(razorpayOrderId: string, razorpayPaymentId: string, signature: string): boolean {

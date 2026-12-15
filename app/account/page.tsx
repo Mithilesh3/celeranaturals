@@ -7,7 +7,7 @@ import { useAuth } from "../components/auth-context";
 import { useStore } from "../components/store-context";
 import { getFirebaseAuth } from "../components/firebase";
 import { STATUS_LABEL, formatIST, type CustomerOrder } from "../../lib/orders";
-import { deliveryStageLabel } from "../../lib/fulfilment";
+import { DELIVERY_STAGES, stageIndexOf, deliveryStageLabel } from "../../lib/fulfilment";
 import { formatINR } from "../../lib/money";
 import { SavedAddresses } from "../components/saved-addresses";
 import { ProfileCard } from "../components/profile-card";
@@ -46,14 +46,15 @@ const HASH_TO_TAB: Record<string, TabId> = {
 };
 
 /** One fetch shared by the Overview and Orders tabs. */
-function useOrders(enabled: boolean) {
+function useOrders(uid?: string) {
   const [orders, setOrders] = useState<CustomerOrder[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;
+    setOrders(null); setFailed(false);
+    if (!uid) return;
     let cancelled = false;
-    (async () => {
+    const refresh = async () => {
       try {
         const token = await getFirebaseAuth().currentUser?.getIdToken();
         const response = await fetch("/api/orders", {
@@ -63,13 +64,17 @@ function useOrders(enabled: boolean) {
         if (cancelled) return;
         if (!response.ok) { setFailed(true); setOrders([]); return; }
         const data = await response.json();
-        setOrders(data.orders as CustomerOrder[]);
+        if (!cancelled) { setFailed(false); setOrders(data.orders as CustomerOrder[]); }
       } catch {
         if (!cancelled) { setFailed(true); setOrders([]); }
       }
-    })();
-    return () => { cancelled = true; };
-  }, [enabled]);
+    };
+    void refresh();
+    const onFocus = () => { void refresh(); };
+    window.addEventListener("focus", onFocus);
+    const timer = window.setInterval(() => { if (!document.hidden) onFocus(); }, 60000);
+    return () => { cancelled = true; clearInterval(timer); window.removeEventListener("focus", onFocus); };
+  }, [uid]);
 
   return { orders, failed };
 }
@@ -93,6 +98,13 @@ function OrderRows({ orders }: { orders: CustomerOrder[] }) {
               {order.tracking?.number && <> · {order.tracking.courier}</>}
             </span>
             <span className="order-list__total">{formatINR(order.amounts.total)}</span>
+            {order.fulfilment !== "cancelled" && <span className="profile-stages">
+              {DELIVERY_STAGES.map((stage, i) => (
+                <span key={stage.key} className={stageIndexOf(order.fulfilment) > i ? "reached" : ""}>
+                  {stageIndexOf(order.fulfilment) > i ? "✓ " : ""}{stage.label}
+                </span>
+              ))}
+            </span>}
           </Link>
         </li>
       ))}
@@ -119,7 +131,7 @@ export default function AccountPage() {
   const [tab, setTab] = useState<TabId>("overview");
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { orders, failed } = useOrders(Boolean(user));
+  const { orders, failed } = useOrders(user?.uid);
 
   useEffect(() => {
     if (!initializing && configured && !user) openAuth({ returnTo: "/account" });

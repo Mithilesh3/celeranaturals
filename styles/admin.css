@@ -458,3 +458,7 @@ button.admin-table__row:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.3
 .admin-tracking-toggle .admin-tracking { margin-top: 0.4rem; }
 .admin-cancel-order { width: 100%; margin-top: 0.3rem; }
 .admin-confirm input { width: 100%; min-height: 38px; padding: 0.35rem 0.55rem; border: 1px solid var(--border-hairline); border-radius: 9px; font: inherit; font-size: 0.8rem; }
+
+.admin-customer__main h3, .admin-customer__stats strong, .admin-customer__orders li { overflow-wrap: anywhere; }
+.admin-filters, .admin-filters select, .admin-customer__stats { min-width: 0; max-width: 100%; }
+@media (max-width: 600px) { .admin-filters select { flex: 1 1 100%; } .admin-customer__stats { gap: .65rem; } }

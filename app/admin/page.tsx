@@ -628,6 +628,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
     ...(reason.trim() ? [] : ["A reason for the change is required."]),
   ];
 
+  const locked = order?.paymentMethod !== "cod" && (order?.status !== "paid" || !order.paymentVerified);
   const addressEditable = order
     ? !["shipped", "delivered", "cancelled"].includes(order.fulfilment)
     : false;
@@ -849,9 +850,10 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                     <h4>Delivery status — currently {deliveryStageLabel(order.fulfilment)}</h4>
                   </div>
 
-                  {/* Exactly three stages, the same three the customer sees. */}
+                  {locked && <p className="admin-note">Delivery unlocks after payment verification.</p>}
                   <div className="admin-stages" role="radiogroup" aria-label="Delivery stage">
                     {DELIVERY_STAGES.map((entry, index) => {
+                      if (entry.key === "confirmed") return null;
                       const reached = stageIndexOf(order.fulfilment);
                       const state = order.fulfilment === "cancelled" ? "off"
                         : index + 1 < reached ? "done" : index + 1 === reached ? "current" : "todo";
@@ -862,7 +864,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                             name="delivery-stage"
                             value={entry.key}
                             checked={stage === entry.key}
-                            disabled={busy || order.fulfilment === "cancelled"}
+                            disabled={locked || busy || order.fulfilment === "cancelled"}
                             onChange={() => { setStage(entry.key); setError(""); setStageSaved(""); setNeedsCorrection(false); }}
                           />
                           <span>
@@ -901,7 +903,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                   )}
 
                   {!needsCorrection && (
-                    <button className="store-button store-button-primary" type="button" disabled={!stage || busy}
+                    <button className="store-button store-button-primary" type="button" disabled={locked || !stage || busy}
                       onClick={() => void applyStage(false)}>
                       {busy ? "Updating…" : "Update Delivery Status"}
                     </button>

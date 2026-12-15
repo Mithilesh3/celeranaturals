@@ -1,6 +1,6 @@
 import type { UserRecord } from "firebase-admin/auth";
 import { adminAuth, adminDb } from "./firebase-admin";
-import { currentFulfilment } from "./fulfilment";
+import { visibleFulfilment } from "./orders";
 import { ORDERS_COLLECTION, type StoredOrder } from "./orders";
 import { ADDRESSES_SUBCOLLECTION, USERS_COLLECTION } from "./saved-addresses";
 import { getCustomerProfile, getCustomerProfiles, type CustomerProfileRecord } from "./customer-profile";
@@ -16,33 +16,30 @@ import type { CustomerSummary, OrphanOrderGroup, ProfileEvent } from "./customer
  * Spending includes only payments reconciled against Razorpay's server API.
  */
 
-/** Bounded so one request cannot pull an unbounded account list into memory. */
-export const MAX_ACCOUNTS = 1000;
-export const MAX_ORDERS_SCANNED = 2000;
-
 export type OrderAggregate = {
   orderCount: number;
   paidOrderCount: number;
+  pendingCount: number;
   totalSpent: number;
   lastOrderAt: string | null;
 };
 
-const emptyAggregate = (): OrderAggregate => ({ orderCount: 0, paidOrderCount: 0, totalSpent: 0, lastOrderAt: null });
+const emptyAggregate = (): OrderAggregate => ({ pendingCount: 0, orderCount: 0, paidOrderCount: 0, totalSpent: 0, lastOrderAt: null });
 
 /** Groups every order by its userId. The uid on an order is server-set at creation. */
 export async function aggregateOrdersByUser(): Promise<{ map: Map<string, OrderAggregate>; capped: boolean }> {
   const snapshot = await adminDb()
     .collection(ORDERS_COLLECTION)
-    .orderBy("createdAt", "desc")
-    .limit(MAX_ORDERS_SCANNED)
-    .get();
+    .select("userId", "createdAt", "status", "paymentVerified", "amounts.total", "archived", "fulfilment", "paymentMethod")
+    .stream() as unknown as AsyncIterable<FirebaseFirestore.QueryDocumentSnapshot>;
 
   const map = new Map<string, OrderAggregate>();
-  for (const doc of snapshot.docs) {
+  for await (const doc of snapshot) {
     const order = doc.data() as StoredOrder;
     if (doc.get("archived") === true || !order.userId) continue;
     const entry = map.get(order.userId) ?? emptyAggregate();
     entry.orderCount += 1;
+    if (awaiting(order)) entry.pendingCount++;
     // Only verified-paid orders contribute to money figures.
     if (order.status === "paid" && order.paymentVerified === true) {
       entry.paidOrderCount += 1;
@@ -51,7 +48,7 @@ export async function aggregateOrdersByUser(): Promise<{ map: Map<string, OrderA
     if (!entry.lastOrderAt || order.createdAt > entry.lastOrderAt) entry.lastOrderAt = order.createdAt;
     map.set(order.userId, entry);
   }
-  return { map, capped: snapshot.size >= MAX_ORDERS_SCANNED };
+  return { map, capped: false };
 }
 
 /**
@@ -72,6 +69,8 @@ function toSummary(
     uid: record.uid,
     name: record.displayName?.trim() || null,
     phone: record.phoneNumber ?? null,
+    contactPhone: profile?.contactPhone ?? null,
+    pendingCount: aggregate.pendingCount,
     email: record.email ?? null,
     createdAt: toIso(record.metadata?.creationTime),
     // Firebase writes this itself on every successful authentication, and
@@ -96,8 +95,20 @@ function toSummary(
 /** Lowercased admin allowlist, so staff accounts can be separated from customers. */
 function adminEmails(): Set<string> {
   return new Set(
-    (process.env.ADMIN_EMAILS ?? "").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean),
+    [process.env.ADMIN_EMAILS, process.env.STAFF_EMAILS].join(",").split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean),
   );
+}
+
+function excluded(record: UserRecord, staff: Set<string>) {
+  const claims = record.customClaims;
+  return staff.has(record.email?.trim().toLowerCase() ?? "") || claims?.admin === true ||
+    claims?.staff === true || ["admin", "staff"].includes(String(claims?.role).toLowerCase()) ||
+    (!record.email && !record.phoneNumber && !record.providerData.length);
+}
+
+function awaiting(order: StoredOrder) {
+  return order.fulfilment !== "cancelled" && order.paymentMethod !== "cod" &&
+    (order.status === "created" || order.status === "pending" || (order.status === "paid" && !order.paymentVerified));
 }
 
 export async function listCustomers(): Promise<{
@@ -112,10 +123,10 @@ export async function listCustomers(): Promise<{
   const records: UserRecord[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await auth.listUsers(Math.min(1000, MAX_ACCOUNTS - records.length), pageToken);
+    const page = await auth.listUsers(1000, pageToken);
     records.push(...page.users);
     pageToken = page.pageToken;
-  } while (pageToken && records.length < MAX_ACCOUNTS);
+  } while (pageToken);
 
   // One bulk read of the stored sign-in records for the accounts on this page.
   const profiles = await getCustomerProfiles(records.map((record) => record.uid));
@@ -126,7 +137,7 @@ export async function listCustomers(): Promise<{
   for (const record of records) {
     seen.add(record.uid);
     // Staff logins are not customers and are left out of the directory.
-    if (record.email && staff.has(record.email.toLowerCase())) continue;
+    if (excluded(record, staff)) continue;
     customers.push(toSummary(record, aggregates.get(record.uid) ?? emptyAggregate(), profiles.get(record.uid)));
   }
 
@@ -144,7 +155,7 @@ export async function listCustomers(): Promise<{
   }
 
   customers.sort((a, b) => (b.lastOrderAt ?? b.createdAt ?? "").localeCompare(a.lastOrderAt ?? a.createdAt ?? ""));
-  return { customers, orphanOrders, capped: records.length >= MAX_ACCOUNTS, ordersCapped };
+  return { customers, orphanOrders, capped: false, ordersCapped };
 }
 
 export async function countCustomers(): Promise<number> {
@@ -152,16 +163,16 @@ export async function countCustomers(): Promise<number> {
   const staff = adminEmails();
   let count = 0;
   let pageToken: string | undefined;
-  let scanned = 0;
+
   do {
     const page = await auth.listUsers(1000, pageToken);
     for (const record of page.users) {
-      if (record.email && staff.has(record.email.toLowerCase())) continue;
+      if (excluded(record, staff)) continue;
       count += 1;
     }
-    scanned += page.users.length;
+
     pageToken = page.pageToken;
-  } while (pageToken && scanned < MAX_ACCOUNTS);
+  } while (pageToken);
   return count;
 }
 
@@ -174,9 +185,10 @@ export async function getCustomer(uid: string) {
     return null;
   }
 
+  if (excluded(record, adminEmails())) return null;
   const db = adminDb();
   const [orderSnapshot, addressSnapshot, profileSnapshot, signInProfile] = await Promise.all([
-    db.collection(ORDERS_COLLECTION).where("userId", "==", uid).limit(100).get(),
+    db.collection(ORDERS_COLLECTION).where("userId", "==", uid).get(),
     db.collection(USERS_COLLECTION).doc(uid).collection(ADDRESSES_SUBCOLLECTION).limit(20).get(),
     db.collection(USERS_COLLECTION).doc(uid).get(),
     getCustomerProfile(uid),
@@ -189,6 +201,7 @@ export async function getCustomer(uid: string) {
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
     .map((order) => {
       aggregate.orderCount += 1;
+      if (awaiting(order)) aggregate.pendingCount++;
       if (order.status === "paid" && order.paymentVerified === true) {
         aggregate.paidOrderCount += 1;
         aggregate.totalSpent += order.amounts?.total ?? 0;
@@ -199,7 +212,7 @@ export async function getCustomer(uid: string) {
         createdAt: order.createdAt,
         total: order.amounts?.total ?? 0,
         status: order.status === "paid" && order.paymentVerified !== true ? "pending" : order.status,
-        fulfilment: currentFulfilment(order.fulfilment),
+        fulfilment: visibleFulfilment(order),
       };
     });
 
@@ -207,6 +220,7 @@ export async function getCustomer(uid: string) {
 
   return {
     ...toSummary(record, aggregate, signInProfile ?? undefined),
+    contactPhone: typeof profile?.contactPhone === "string" ? profile.contactPhone : null,
     // Which sign-in methods the account uses; no provider credentials.
     providers: record.providerData.map((provider) => provider.providerId),
     addresses: addressSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })),

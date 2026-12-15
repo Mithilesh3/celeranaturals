@@ -31,13 +31,23 @@ export async function GET(request: Request) {
   try {
     const { customers, orphanOrders, capped, ordersCapped } = await listCustomers();
 
+    const filter = url.searchParams.get("filter");
+    const group = customers.filter(customer => {
+      switch (filter) {
+        case "registered": return customer.orderCount === 0;
+        case "purchasing": return customer.paidOrderCount > 0;
+        case "repeat": return customer.paidOrderCount >= 2;
+        case "pending": return customer.pendingCount > 0;
+        default: return true;
+      }
+    });
     const digits = query.replace(/\D/g, "");
     const matched = query
-      ? customers.filter((customer) =>
+      ? group.filter((customer) =>
           (customer.name ?? "").toLowerCase().includes(query) ||
           (customer.email ?? "").toLowerCase().includes(query) ||
-          (digits.length >= 3 && (customer.phone ?? "").replace(/\D/g, "").includes(digits)))
-      : customers;
+          (digits.length >= 3 && (customer.phone ?? customer.contactPhone ?? "").replace(/\D/g, "").includes(digits)))
+      : group;
 
     const pageCount = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
     const current = Math.min(page, pageCount);
@@ -50,7 +60,7 @@ export async function GET(request: Request) {
       page: current,
       pageCount,
       // Orders whose account no longer exists; shown separately, never merged.
-      orphanOrders,
+      orphanOrders: !query && (!filter || filter === "all") ? orphanOrders : [],
       capped,
       ordersCapped,
     });

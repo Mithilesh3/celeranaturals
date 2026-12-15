@@ -22,6 +22,7 @@ import type { VerifiedUser } from "./auth-server";
  * drift apart.
  */
 export type CustomerProfileRecord = {
+  contactPhone?: string | null;
   uid: string;
   /** ISO. First time this account was seen signing in. Set once, never moved. */
   firstSignInAt: string | null;
@@ -107,9 +108,10 @@ export async function getCustomerProfiles(uids: string[]): Promise<Map<string, C
     for (const snapshot of snapshots) {
       if (!snapshot.exists) continue;
       const data = snapshot.data()!;
-      if (data.signInCount === undefined && data.lastAuthAt === undefined) continue;
+
       found.set(snapshot.id, {
         uid: snapshot.id,
+        contactPhone: typeof data.contactPhone === "string" ? data.contactPhone : null,
         firstSignInAt: typeof data.firstSignInAt === "string" ? data.firstSignInAt : null,
         lastAuthAt: typeof data.lastAuthAt === "string" ? data.lastAuthAt : null,
         signInCount: Number(data.signInCount ?? 0),

@@ -16,10 +16,10 @@ export async function GET(request: Request) {
   const snapshot = await adminDb()
     .collection(ORDERS_COLLECTION)
     .where("userId", "==", user.uid)
-    .limit(50)
     .get();
 
   const orders = snapshot.docs
+    .filter(doc => !doc.get("archived"))
     .map((doc) => toCustomerOrder(doc.data() as StoredOrder))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 

@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { requireUser } from "../../../../lib/auth-server";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
 import { fetchRazorpayPayment, isRazorpayConfigured, verifyPaymentSignature } from "../../../../lib/razorpay";
-import { ORDERS_COLLECTION, type Order } from "../../../../lib/orders";
-import { decidePayment } from "../../../../lib/payment-reconciliation";
+import { ORDERS_COLLECTION, type StoredOrder } from "../../../../lib/orders";
+import { settlement } from "../../../../lib/payment-reconciliation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   let body: { orderId?: string; razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Malformed request." }, { status: 400 }); }
 
-  const { orderId, razorpay_order_id: rzpOrderId, razorpay_payment_id: rzpPaymentId, razorpay_signature: signature } = body;
+  const { orderId, razorpay_order_id: rzpOrderId, razorpay_payment_id: rzpPaymentId, razorpay_signature: signature } = body ?? {};
   if (typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(orderId) ||
       typeof rzpOrderId !== "string" || !rzpOrderId || typeof rzpPaymentId !== "string" || !rzpPaymentId ||
       typeof signature !== "string" || !signature) {
@@ -51,49 +51,15 @@ export async function POST(request: Request) {
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return { http: 404 as const, error: "Order not found." };
 
-      const order = snapshot.data() as Order;
+      const order = snapshot.data() as StoredOrder;
       if (order.userId !== user.uid) return { http: 404 as const, error: "Order not found." };
       if (order.razorpayOrderId !== rzpOrderId) {
         return { http: 400 as const, error: "Payment does not belong to this order." };
       }
-      const orderDecision = decidePayment(payment, rzpPaymentId, rzpOrderId, order.amounts?.total);
-      if (orderDecision === "mismatch") {
-        return { http: 400 as const, error: "Payment amount or currency does not match this order." };
-      }
-
-      // Idempotency: already settled, so report the existing outcome unchanged.
-      if (order.status === "paid") {
-        if (order.razorpayPaymentId !== rzpPaymentId) {
-          return { http: 409 as const, error: "This order was already paid by another payment." };
-        }
-        tx.update(ref, { paymentVerified: true, paymentVerifiedAt: new Date().toISOString() });
-        return { http: 200 as const, orderId, status: "paid" as const };
-      }
-
-      // Only a server-confirmed capture is paid. Authorized and created remain
-      // pending; actual provider failures are recorded as failed.
-      if (orderDecision !== "paid") {
-        const failed = orderDecision === "failed";
-        tx.update(ref, {
-          status: failed ? "failed" : "pending",
-          ...(failed ? { razorpayPaymentId: rzpPaymentId } : {}),
-          updatedAt: new Date().toISOString(),
-        });
-        return {
-          http: 200 as const,
-          orderId,
-          status: (failed ? "failed" : "pending") as "failed" | "pending",
-        };
-      }
-
-      tx.update(ref, {
-        status: "paid",
-        razorpayPaymentId: rzpPaymentId,
-        paymentVerified: true,
-        paymentVerifiedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-      return { http: 200 as const, orderId, status: "paid" as const };
+      const result = settlement(order, payment, rzpPaymentId, rzpOrderId);
+      if (!result) return { http: 409, error: "Payment cannot be confirmed for this order." };
+      if (result.update) tx.update(ref, result.update);
+      return { http: 200, orderId, status: result.status };
     });
 
     if ("error" in outcome) return NextResponse.json({ error: outcome.error }, { status: outcome.http });

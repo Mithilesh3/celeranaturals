@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkAdmin, adminDenialMessage } from "../../../../lib/admin";
 import { currentFulfilment } from "../../../../lib/fulfilment";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
-import { ORDERS_COLLECTION, type Order } from "../../../../lib/orders";
+import { visibleFulfilment, ORDERS_COLLECTION, type StoredOrder } from "../../../../lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,15 +22,17 @@ export async function GET(request: Request) {
   const search = (url.searchParams.get("q") ?? "").trim().toLowerCase();
 
   let query = adminDb().collection(ORDERS_COLLECTION).orderBy("createdAt", "desc");
-  if (payment === "paid") query = query.where("status", "==", "paid").where("paymentVerified", "==", true);
-  else if (payment && payment !== "all") query = query.where("status", "==", payment);
   if (cursor) query = query.startAfter(cursor);
 
   // One extra doc tells us whether another page exists without a second query.
   const active: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   while (active.length <= PAGE_SIZE) {
     const page = await query.limit(PAGE_SIZE + 1).get();
-    active.push(...page.docs.filter(doc => doc.get("archived") !== true));
+    active.push(...page.docs.filter(doc => {
+      const order = doc.data() as StoredOrder;
+      const status = order.status === "paid" && !order.paymentVerified ? "pending" : order.status;
+      return !order.archived && (!payment || payment === "all" || status === payment);
+    }));
     if (page.size <= PAGE_SIZE) break;
     query = query.startAfter(page.docs[page.size - 1]);
   }
@@ -38,16 +40,16 @@ export async function GET(request: Request) {
   const hasMore = active.length > PAGE_SIZE;
 
   let rows = docs.map((doc) => {
-    const order = doc.data() as Order & { fulfilment?: string };
+    const order = doc.data() as StoredOrder;
     return {
       orderId: order.orderId,
       createdAt: order.createdAt,
       customer: order.address?.fullName ?? "",
       phone: order.phone ?? "",
       total: order.amounts?.total ?? 0,
-      payment: order.status === "paid" && (order as Order & { paymentVerified?: boolean }).paymentVerified !== true
+      payment: order.status === "paid" && order.paymentVerified !== true
         ? "pending" : order.status,
-      fulfilment: currentFulfilment(order.fulfilment),
+      fulfilment: visibleFulfilment(order),
     };
   });
 

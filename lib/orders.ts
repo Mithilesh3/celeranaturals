@@ -131,6 +131,7 @@ export type Order = {
  * it, and `currentFulfilment` treats an absent value as "pending".
  */
 export type StoredOrder = Order & {
+  archived?: boolean;
   fulfilment?: FulfilmentStatus;
   fulfilmentHistory?: FulfilmentEvent[];
   tracking?: Tracking;
@@ -156,6 +157,13 @@ export type CustomerOrder = Order & {
   estimatedDeliveryDate: string | null;
 };
 
+export function visibleFulfilment(order: StoredOrder): FulfilmentStatus {
+  const stage = currentFulfilment(order.fulfilment);
+  if (stage === "cancelled" || order.paymentMethod === "cod") return stage;
+  if (order.status !== "paid" || order.paymentVerified !== true) return "pending";
+  return stage === "pending" ? "confirmed" : stage;
+}
+
 export function toCustomerOrder(stored: StoredOrder): CustomerOrder {
   return {
     orderId: stored.orderId,
@@ -173,8 +181,8 @@ export function toCustomerOrder(stored: StoredOrder): CustomerOrder {
     razorpayPaymentId: stored.razorpayPaymentId,
     createdAt: stored.createdAt,
     updatedAt: stored.updatedAt,
-    fulfilment: currentFulfilment(stored.fulfilment),
-    timeline: (stored.fulfilmentHistory ?? []).map((event) => ({
+    fulfilment: visibleFulfilment(stored),
+    timeline: (visibleFulfilment(stored) === "pending" ? [] : stored.fulfilmentHistory ?? []).map((event) => ({
       status: event.status,
       at: event.at,
       ...(event.note ? { note: event.note } : {}),

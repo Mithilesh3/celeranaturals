@@ -43,6 +43,8 @@ export type CustomerSummary = {
   /** Paise. Verified paid orders only — never the client's claimed amount. */
   totalSpent: number;
   paidOrderCount: number;
+  pendingCount: number;
+  contactPhone?: string | null;
   lastOrderAt: string | null;
 };
 

@@ -104,14 +104,14 @@ export function DeliveryTracking({
           <ol className="track-steps">
             {DELIVERY_STAGES.map((stage, index) => {
               const position = index + 1;
-              const state = position < reached ? "done" : position === reached ? "current" : "upcoming";
+              const state = position < reached || (position === reached && position !== 2) ? "done" : position === reached ? "current" : "upcoming";
               const at = stageReachedAt(stage.key, timeline);
               return (
                 <li key={stage.key} className={`track-step is-${state}`} aria-current={state === "current" ? "step" : undefined}>
                   <span className="track-step__dot" aria-hidden="true">{state === "done" ? "✓" : ""}</span>
                   <div className="track-step__body">
                     <strong>{stage.label}</strong>
-                    <small>{stage.hint}</small>
+                    <small>{state === "upcoming" ? "Upcoming" : stage.hint}</small>
                     {at && <time dateTime={at}>{formatIST(at)}</time>}
                   </div>
                   <span className="store-sr-only">

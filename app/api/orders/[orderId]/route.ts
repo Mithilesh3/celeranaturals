@@ -1,3 +1,5 @@
+import { fetchRazorpayOrderPayments, fetchRazorpayPayment, razorpayKeyId } from "../../../../lib/razorpay";
+import { settlement } from "../../../../lib/payment-reconciliation";
 import { NextResponse } from "next/server";
 import { requireUser } from "../../../../lib/auth-server";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
@@ -34,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
     const validStatuses = ["created", "pending", "paid", "failed", "cancelled"];
     const amounts = stored.amounts as unknown as Record<string, unknown> | undefined;
     const itemList = stored.items as unknown;
-    const amountKeys = ["subtotal", "discount", "shipping", "tax", "total"];
+    const amountKeys = ["subtotal", "shipping", "tax", "total"];
     if (!Array.isArray(itemList) || !itemList.length || !itemList.every((item) =>
           item && typeof item.id === "string" && typeof item.name === "string" &&
           Number.isFinite(item.qty) && Number.isFinite(item.lineTotal)) ||
@@ -58,4 +60,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   });
 
   return NextResponse.json({ order, estimate });
+}
+
+// Recover a missed callback from provider records alone. No client payment data is accepted.
+export async function POST(request: Request, { params }: { params: Promise<{ orderId: string }> }) {
+  const user = await requireUser(request);
+  const { orderId } = await params;
+  if (!user || !/^[A-Za-z0-9_-]{1,128}$/.test(orderId)) return new NextResponse(null, { status: 404 });
+  if (!razorpayKeyId()?.startsWith("rzp_live_")) return new NextResponse(null, { status: 503 });
+  try {
+    const db = adminDb();
+    const ref = db.collection(ORDERS_COLLECTION).doc(orderId);
+    const order = (await ref.get()).data() as StoredOrder | undefined;
+    if (!order || order.userId !== user.uid || order.archived || !order.razorpayOrderId ||
+        order.paymentMethod !== "razorpay") return new NextResponse(null, { status: 404 });
+    if (order.paymentVerified || order.status === "cancelled") return new NextResponse(null, { status: 204 });
+    const gateway = order.razorpayOrderId;
+    const attempts = await fetchRazorpayOrderPayments(gateway);
+    const captured = attempts.filter(p => p.status === "captured");
+    if (captured.length !== 1) return new NextResponse(null, { status: 204 });
+    const id = captured[0].id;
+    const payment = await fetchRazorpayPayment(id);
+    await db.runTransaction(async tx => {
+      const current = (await tx.get(ref)).data() as StoredOrder | undefined;
+      if (!current || current.userId !== user.uid) return;
+      const result = settlement(current, payment, id, gateway);
+      if (result?.status === "paid" && result.update) tx.update(ref, result.update);
+    });
+    return new NextResponse(null, { status: 204 });
+  } catch {
+    return new NextResponse(null, { status: 503 });
+  }
 }

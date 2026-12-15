@@ -2503,3 +2503,8 @@ body[data-page="home"] main a.about-product-tile:hover span { text-decoration: u
 @media (max-width: 380px) {
   body[data-page] .site-header .brand-title .brand-name { font-size: 0.6rem; }
 }
+
+.profile-stages { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem; font-size: .78rem; color: var(--store-muted); }
+.profile-stages span { border-top: 3px solid var(--border-hairline); padding-top: .45rem; overflow-wrap: anywhere; }
+.profile-stages .reached { border-color: var(--store-green); color: var(--store-green); font-weight: 700; }
+@media (max-width: 480px) { .profile-stages { grid-template-columns: 1fr; } .profile-stages span { border-top: 0; border-left: 3px solid var(--border-hairline); padding: .15rem .5rem; } }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getFirebaseAuth } from "../components/firebase";
 import { formatINR } from "../../lib/money";
 import { formatIST, addressLines } from "../../lib/orders";
@@ -39,24 +39,29 @@ export function Customers() {
   const [meta, setMeta] = useState({ total: 0, page: 1, pageCount: 1, capped: false, ordersCapped: false });
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
+  const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
 
+  const sequence = useRef(0);
   const load = useCallback(async () => {
+    const request = ++sequence.current;
     setRows(null); setError("");
     const params = new URLSearchParams();
     if (applied.trim()) params.set("q", applied.trim());
+    params.set("filter", filter);
     params.set("page", String(page));
     try {
       const response = await api(`/api/admin/customers?${params}`);
-      if (!response.ok) { setError((await response.json()).error ?? "Could not load customers."); setRows([]); return; }
       const data = await response.json();
+      if (request !== sequence.current) return;
+      if (!response.ok) { setError(data.error ?? "Could not load customers."); setRows([]); return; }
       setRows(data.customers);
       setOrphans(data.orphanOrders ?? []);
       setMeta({ total: data.total, page: data.page, pageCount: data.pageCount, capped: data.capped, ordersCapped: data.ordersCapped });
-    } catch { setError("Network problem loading customers."); setRows([]); }
-  }, [applied, page]);
+    } catch { if (request !== sequence.current) return; setError("Network problem loading customers."); setRows([]); }
+  }, [applied, page, filter]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -65,6 +70,13 @@ export function Customers() {
       <div className="admin-card__head">
         <h2>Customers</h2>
         <form className="admin-filters" onSubmit={(event) => { event.preventDefault(); setPage(1); setApplied(search); }}>
+          <select aria-label="Customer filter" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }}>
+            <option value="all">All Customers</option>
+            <option value="registered">Registered Only</option>
+            <option value="purchasing">Purchasing Customers</option>
+            <option value="repeat">Repeat Customers</option>
+            <option value="pending">Pending Payment</option>
+          </select>
           <input
             placeholder="Search name, mobile or email"
             value={search}
@@ -85,8 +97,8 @@ export function Customers() {
       {rows === null ? <p className="admin-state">Loading customers…</p>
         : rows.length === 0 ? (
           <div className="admin-empty">
-            <h3>{applied ? "No customers match that search" : "No registered customers yet"}</h3>
-            <p>{applied
+            <h3>{applied || filter !== "all" ? "No customers match that search" : "No registered customers yet"}</h3>
+            <p>{applied || filter !== "all"
               ? "Try a different name, mobile number or email address."
               : "Customer accounts appear here once visitors sign up. Anonymous visitors are not tracked."}</p>
           </div>
@@ -98,7 +110,7 @@ export function Customers() {
                   <div className="admin-customer__main">
                     <h3>{customer.name ?? "No name provided"}</h3>
                     <p className="admin-customer__contact">
-                      {formatCustomerPhone(customer.phone)}
+                      {formatCustomerPhone(customer.phone ?? customer.contactPhone ?? null)}
                       {customer.email && <> · {customer.email}</>}
                     </p>
                     <p className="admin-customer__dates">
@@ -111,8 +123,8 @@ export function Customers() {
                   <div className="admin-customer__stats">
                     <span><strong>{customer.orderCount}</strong><small>orders</small></span>
                     {/* Paid orders only, so this is money actually taken. */}
-                    <span><strong>{formatINR(customer.totalSpent)}</strong><small>paid</small></span>
-                    <span><strong>{customer.lastOrderAt ? formatIST(customer.lastOrderAt).split(",")[0] : "—"}</strong><small>last order</small></span>
+                    <span><strong>{formatINR(customer.totalSpent)}</strong><small>verified spend</small></span>
+                    <span><strong>{customer.paidOrderCount}</strong><small>successful orders</small></span>
                   </div>
                   <div className="admin-customer__actions">
                     {customer.disabled && <span className="track-pill track-pill--cancelled">Disabled</span>}
@@ -210,7 +222,7 @@ function CustomerDetailPanel({ uid, onClose, onUpdated }: { uid: string; onClose
           <>
             <dl className="admin-detail">
               <div><dt>Name</dt><dd>{customer.name ?? "Not provided"}</dd></div>
-              <div><dt>Mobile</dt><dd>{formatCustomerPhone(customer.phone)}</dd></div>
+              <div><dt>Mobile</dt><dd>{formatCustomerPhone(customer.phone ?? customer.contactPhone ?? null)}</dd></div>
               <div><dt>Email</dt><dd>{customer.email ?? "Not provided"}</dd></div>
               <div><dt>Account created</dt><dd>{whenever(customer.createdAt)}</dd></div>
               <div><dt>Last sign-in</dt><dd>{whenever(customer.lastSignInAt)}</dd></div>

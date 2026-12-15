@@ -188,11 +188,11 @@ export default function CheckoutPage() {
           try {
             const verifyResponse = await fetch("/api/payments/verify", {
               method: "POST",
-              headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-              body: JSON.stringify({ orderId: created.orderId, ...response }),
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${await current.getIdToken()}` },
+              body: JSON.stringify({ ...response, orderId: created.orderId }),
             });
             const verified = await verifyResponse.json();
-            if (!verifyResponse.ok) { setError(verified.error ?? "Payment verification failed."); return; }
+            if (!verifyResponse.ok || verified.orderId !== created.orderId) { setWarning("Payment could not be confirmed. Check your orders before retrying."); return; }
             if (verified.status !== "paid") {
               if (verified.status === "failed") setError("Razorpay reports that this payment failed. Your cart is still available.");
               else setWarning("Payment is still being confirmed. Your cart is untouched; check this order again shortly.");

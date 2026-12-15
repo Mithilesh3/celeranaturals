@@ -10,7 +10,7 @@ import {
 const stageLabel = (stage: DeliveryStageKey) =>
   DELIVERY_STAGES.find((entry) => entry.key === stage)?.label ?? stage;
 import { adminDb, isAdminConfigured } from "../../../../../lib/firebase-admin";
-import { ORDERS_COLLECTION, type StoredOrder } from "../../../../../lib/orders";
+import { visibleFulfilment, ORDERS_COLLECTION, type StoredOrder } from "../../../../../lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   return NextResponse.json({ order: {
     ...order,
     status: order.status === "paid" && order.paymentVerified !== true ? "pending" : order.status,
-    fulfilment: currentFulfilment(order.fulfilment),
+    fulfilment: visibleFulfilment(order),
   } });
 }
 
@@ -99,7 +99,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ or
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) return { http: 404 as const, error: "Order not found." };
       const order = snapshot.data() as StoredOrder;
-      const from = currentFulfilment(order.fulfilment);
+      if (order.archived || next === "confirmed") {
+        return { http: 409, error: "Order confirmation is automatic after payment verification." };
+      }
+      if ((next !== "cancelled" || wantsTracking || trackingUrl) && order.paymentMethod !== "cod" &&
+          (order.status !== "paid" || order.paymentVerified !== true)) {
+        return { http: 409, error: "Payment must be verified before delivery." };
+      }
+      const from = visibleFulfilment(order);
 
       if (stage) {
         // Three-stage workflow. Forward moves are normal and must never be

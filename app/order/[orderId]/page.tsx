@@ -20,6 +20,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
   const { orderId } = use(params);
   const { user, initializing, openAuth } = useAuth();
   const { byId } = useCatalog();
+  const [revision, refresh] = useState(0);
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [estimate, setEstimate] = useState<EstimateWindow>(null);
   const [state, setState] = useState<"loading" | "ready" | "notfound" | "error">("loading");
@@ -44,6 +45,12 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
             !["created", "pending", "paid", "failed", "cancelled"].includes(data.order.status)) {
           setState("error"); return;
         }
+        if (cancelled) return;
+        if (revision === 0 && ["created", "pending", "failed"].includes(data.order.status) && token) {
+          void fetch("/api/orders/" + encodeURIComponent(orderId), {
+            method: "POST", headers: { Authorization: "Bearer " + token },
+          }).then(response => { if (response.ok && !cancelled) refresh(n => n + 1); }).catch(() => {});
+        }
         setOrder(data.order as CustomerOrder);
         setEstimate((data.estimate ?? null) as EstimateWindow);
         setState("ready");
@@ -52,7 +59,13 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
       }
     })();
     return () => { cancelled = true; };
-  }, [initializing, user, orderId, openAuth]);
+  }, [initializing, user, orderId, openAuth, revision]);
+
+  useEffect(() => {
+    const update = () => refresh(n => n + 1);
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, []);
 
   if (state === "loading") {
     return <main className="store-page site-redesign order-page"><div className="store-container"><div className="store-empty-state"><p>Loading your order…</p></div></div></main>;
@@ -88,11 +101,11 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
       <div className="store-container">
         <section className={`order-hero order-hero--${paid ? "paid" : failed ? "failed" : "pending"}`}>
           <span className="order-hero__mark" aria-hidden="true">{paid ? "✓" : failed ? "!" : "…"}</span>
-          <h1>{paid ? "Order confirmed" : STATUS_LABEL[order.status]}</h1>
+          <h1>{order.fulfilment === "cancelled" ? "Order cancelled" : paid ? "Order confirmed" : STATUS_LABEL[order.status]}</h1>
           <p>
-            {paid ? "Thank you. We have received your payment and your order is being prepared."
-              : failed ? "This payment did not go through. Nothing has been charged."
-              : "This order has not been paid yet. If you have just paid, refresh in a moment."}
+            {order.fulfilment === "cancelled" ? "This order was cancelled." : paid ? "Thank you. We have received your payment."
+              : failed ? "Payment was not confirmed. Check your account before retrying."
+              : "Payment has not yet been verified. Check this order before retrying."}
           </p>
           <div className="order-hero__facts">
             <span><small>Order number</small><strong>{order.orderId}</strong></span>
