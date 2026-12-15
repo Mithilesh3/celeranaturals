@@ -40,7 +40,7 @@ export async function aggregateOrdersByUser(): Promise<{ map: Map<string, OrderA
   const map = new Map<string, OrderAggregate>();
   for (const doc of snapshot.docs) {
     const order = doc.data() as StoredOrder;
-    if (!order.userId) continue;
+    if (doc.get("archived") === true || !order.userId) continue;
     const entry = map.get(order.userId) ?? emptyAggregate();
     entry.orderCount += 1;
     // Only verified-paid orders contribute to money figures.
@@ -184,6 +184,7 @@ export async function getCustomer(uid: string) {
 
   const aggregate = emptyAggregate();
   const orders = orderSnapshot.docs
+    .filter(doc => doc.get("archived") !== true)
     .map((doc) => doc.data() as StoredOrder)
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
     .map((order) => {

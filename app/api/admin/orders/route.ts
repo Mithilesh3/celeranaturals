@@ -27,9 +27,15 @@ export async function GET(request: Request) {
   if (cursor) query = query.startAfter(cursor);
 
   // One extra doc tells us whether another page exists without a second query.
-  const snapshot = await query.limit(PAGE_SIZE + 1).get();
-  const docs = snapshot.docs.slice(0, PAGE_SIZE);
-  const hasMore = snapshot.size > PAGE_SIZE;
+  const active: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+  while (active.length <= PAGE_SIZE) {
+    const page = await query.limit(PAGE_SIZE + 1).get();
+    active.push(...page.docs.filter(doc => doc.get("archived") !== true));
+    if (page.size <= PAGE_SIZE) break;
+    query = query.startAfter(page.docs[page.size - 1]);
+  }
+  const docs = active.slice(0, PAGE_SIZE);
+  const hasMore = active.length > PAGE_SIZE;
 
   let rows = docs.map((doc) => {
     const order = doc.data() as Order & { fulfilment?: string };

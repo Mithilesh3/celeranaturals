@@ -25,34 +25,36 @@ export async function GET(request: Request) {
 
   // Counted server-side with aggregation queries rather than downloading docs.
   const orders = db.collection(ORDERS_COLLECTION);
-  const [total, today, paid, subscribers, customers] = await Promise.all([
+  const [total, today, paid, subscribers, customers, archived] = await Promise.all([
     orders.count().get(),
     orders.where("createdAt", ">=", todayIso).count().get(),
     orders.where("status", "==", "paid").where("paymentVerified", "==", true).count().get(),
     db.collection(NEWSLETTER_COLLECTION).where("status", "==", "subscribed").count().get(),
     countCustomers().catch(() => 0),
+    orders.where("archived", "==", true).select("createdAt", "status", "paymentVerified").get(),
   ]);
 
   // Fulfilment buckets need the field, and legacy docs have none, so this reads
   // only paid orders — the set an operator actually works through.
-  const paidDocs = await orders.where("status", "==", "paid").where("paymentVerified", "==", true).limit(500).get();
+  const paidDocs = await orders.where("status", "==", "paid").where("paymentVerified", "==", true).limit(500 + archived.size).get();
+  const activePaid = paidDocs.docs.filter(doc => doc.get("archived") !== true);
   let awaitingPacking = 0;
   let awaitingShipment = 0;
-  for (const doc of paidDocs.docs) {
+  for (const doc of activePaid.slice(0, 500)) {
     const stage = currentFulfilment((doc.data() as Order & { fulfilment?: string }).fulfilment);
     if (stage === "pending" || stage === "confirmed" || stage === "processing") awaitingPacking++;
     if (stage === "packed") awaitingShipment++;
   }
 
   return NextResponse.json({
-    totalOrders: total.data().count,
-    ordersToday: today.data().count,
-    paidOrders: paid.data().count,
+    totalOrders: total.data().count - archived.size,
+    ordersToday: today.data().count - archived.docs.filter(doc => doc.get("createdAt") >= todayIso).length,
+    paidOrders: paid.data().count - archived.docs.filter(doc => doc.get("status") === "paid" && doc.get("paymentVerified") === true).length,
     awaitingPacking,
     awaitingShipment,
     subscribers: subscribers.data().count,
     // Flagged so the UI can say the buckets are computed from a capped scan.
-    fulfilmentSampleCapped: paidDocs.size >= 500,
+    fulfilmentSampleCapped: activePaid.length > 500,
     // Real registered accounts from Firebase Auth, excluding staff logins.
     // Anonymous visitors are not counted: no analytics is configured.
     customers,
