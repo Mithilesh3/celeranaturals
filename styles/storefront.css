@@ -1778,11 +1778,13 @@ a.contact-card__value:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.32)
 .cart-empty-state { margin-top: 1.5rem; }
 .wishlist-count { margin-bottom: 1rem !important; color: var(--store-muted); font-size: 0.84rem; }
 
-/* Shared site footer; only restyled when a refreshed non-home route is present. */
+/* Keep both lines readable on every dark footer, including the homepage. */
+.site-footer .brand .brand-title strong { color: #fff; }
+.site-footer .brand .brand-title span { display: block; color: #d6e4d9; }
+
+/* Additional footer styling on redesigned routes. */
 main.site-redesign ~ footer.site-footer { padding-top: 3rem; background: #15372a; color: #e5eee7; }
 main.site-redesign ~ footer.site-footer .footer-grid { width: min(1240px, calc(100% - 48px)); grid-template-columns: 1.4fr 1fr 0.8fr 0.9fr 0.8fr; gap: clamp(1rem, 3vw, 2.5rem); margin: 0 auto; padding-bottom: 2rem; }
-main.site-redesign ~ footer.site-footer .brand-title strong { color: #fff; }
-main.site-redesign ~ footer.site-footer .brand-title span,
 main.site-redesign ~ footer.site-footer .footer-grid p { color: #c7d8cb !important; }
 main.site-redesign ~ footer.site-footer .footer-title { color: #fff; }
 main.site-redesign ~ footer.site-footer .footer-links a { color: #d6e4d9; }
