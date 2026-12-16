@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkAdmin, adminDenialMessage } from "../../../../../lib/admin";
 import { adminAuth, adminDb, isAdminConfigured } from "../../../../../lib/firebase-admin";
-import { getCustomer } from "../../../../../lib/customers-server";
+import { excluded, getCustomer } from "../../../../../lib/customers-server";
 import { USERS_COLLECTION } from "../../../../../lib/saved-addresses";
 import { cleanDisplayName, validateDisplayName, type ProfileEvent } from "../../../../../lib/customers";
 
@@ -46,7 +46,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ui
   let body: { displayName?: unknown; reason?: unknown; confirm?: unknown };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Malformed request." }, { status: 400 }); }
 
-  if (body.confirm !== true) {
+  if (body?.confirm !== true) {
     return NextResponse.json({ error: "Profile changes must be confirmed." }, { status: 400 });
   }
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
@@ -59,7 +59,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ui
   try {
     const auth = adminAuth();
     const existing = await auth.getUser(uid).catch(() => null);
-    if (!existing) return NextResponse.json({ error: "Customer not found." }, { status: 404 });
+    if (!existing || excluded(existing)) return NextResponse.json({ error: "Customer not found." }, { status: 404 });
 
     const event: ProfileEvent = {
       at: new Date().toISOString(),

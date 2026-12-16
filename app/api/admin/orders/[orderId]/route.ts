@@ -1,8 +1,10 @@
+import { inventory } from "../../../../../lib/inventory";
+import { revalidateCatalog } from "../../../../../lib/catalog-server";
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkAdmin, adminDenialMessage } from "../../../../../lib/admin";
 import {
-  canTransition, canonicalForStage, currentFulfilment, currentStageKey, isDeliveryStageKey,
+  canTransition, canonicalForStage, currentStageKey, isDeliveryStageKey,
   isForwardStage, validateTracking, trustedTrackingUrl, DELIVERY_STAGES,
   FULFILMENT_STATUSES, type DeliveryStageKey, type FulfilmentEvent, type FulfilmentStatus,
 } from "../../../../../lib/fulfilment";
@@ -22,7 +24,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
 
   const { orderId } = await params;
   const snapshot = await adminDb().collection(ORDERS_COLLECTION).doc(orderId).get();
-  if (!snapshot.exists) return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  if (!snapshot.exists || snapshot.get("archived")) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
   const order = snapshot.data() as StoredOrder;
   return NextResponse.json({ order: {
@@ -61,6 +63,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ or
    * A stage is canonicalised server-side, so the browser never decides which
    * underlying status gets stored.
    */
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   const usingStage = body.stage !== undefined;
   if (usingStage && !isDeliveryStageKey(body.stage)) {
     return NextResponse.json({ error: "Unknown delivery stage." }, { status: 400 });
@@ -105,6 +108,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ or
       if ((next !== "cancelled" || wantsTracking || trackingUrl) && order.paymentMethod !== "cod" && !couponCoversOrder(order) &&
           (order.status !== "paid" || order.paymentVerified !== true)) {
         return { http: 409, error: "Payment must be verified before delivery." };
+      }
+      if (order.inventoryState === "review" && next !== "cancelled") {
+        return { http: 409, error: "Stock needs review before delivery." };
       }
       const from = visibleFulfilment(order);
 
@@ -169,6 +175,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ or
       } else if (trackingUrl && order.tracking) {
         update.tracking = { ...order.tracking, url: trackingUrl };
       }
+      if (next === "cancelled" && (order.inventoryState === "sold" || order.inventoryState === "reserved")) {
+        const sold = order.inventoryState === "sold";
+        await inventory(tx, ref, order, sold ? "return" : "release");
+        update.inventoryState = sold ? "returned" : "released";
+      }
       tx.update(ref, update);
       return { http: 200 as const, fulfilment: next };
     });
@@ -181,6 +192,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ or
         { status: outcome.http },
       );
     }
+    if (next === "cancelled") await revalidateCatalog();
     return NextResponse.json({ fulfilment: outcome.fulfilment });
   } catch {
     return NextResponse.json({ error: "Could not update the order." }, { status: 500 });

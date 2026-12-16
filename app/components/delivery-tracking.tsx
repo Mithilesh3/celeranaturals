@@ -171,7 +171,7 @@ export function DeliveryAddressCard({
       ) : (
         <address className="order-address">
           {address?.fullName && <><strong>{address.fullName}</strong><br /></>}
-          {lines.map((line, index) => <span key={`${line}-${index}`}>{line}<br /></span>)}
+          <span style={{ whiteSpace: "pre-line" }}>{lines.join("\n")}</span>
           {(address?.phone || phone) && <span className="order-address__phone">Phone: {address?.phone || phone}</span>}
         </address>
       )}

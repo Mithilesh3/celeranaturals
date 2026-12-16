@@ -132,6 +132,7 @@ export type Order = {
  */
 export type StoredOrder = Order & {
   archived?: boolean;
+  inventoryState?: "reserved" | "released" | "sold" | "returned" | "review";
   fulfilment?: FulfilmentStatus;
   fulfilmentHistory?: FulfilmentEvent[];
   tracking?: Tracking;
@@ -166,6 +167,7 @@ export function couponCoversOrder(order: Order): boolean {
 export function visibleFulfilment(order: StoredOrder): FulfilmentStatus {
   const stage = currentFulfilment(order.fulfilment);
   if (stage === "cancelled" || order.paymentMethod === "cod" || couponCoversOrder(order)) return stage;
+  if (order.inventoryState === "review") return "pending";
   if (order.status !== "paid" || order.paymentVerified !== true) return "pending";
   return stage === "pending" ? "confirmed" : stage;
 }

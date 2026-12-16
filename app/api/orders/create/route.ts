@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
+import { inventory, InventoryConflict } from "../../../../lib/inventory";
 import { NextResponse } from "next/server";
-import { getProductsByIds, stockShortfalls } from "../../../../lib/catalog-server";
+import { revalidateCatalog, getProductsByIds, stockShortfalls } from "../../../../lib/catalog-server";
 import { effectivePrice } from "../../../../lib/catalog";
 import { requireUser } from "../../../../lib/auth-server";
 import { adminDb, isAdminConfigured, missingAdminKeys } from "../../../../lib/firebase-admin";
@@ -40,8 +42,12 @@ export async function POST(request: Request) {
   let body: { items?: CartLine[]; address?: Partial<OrderAddress>; expectedTotal?: number; couponCode?: string; preview?: boolean; requestId?: string };
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Malformed request." }, { status: 400 }); }
 
-  const lines = Array.isArray(body.items) ? body.items : [];
+  const lines = Array.isArray(body?.items) ? body.items : [];
   if (!lines.length) return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+
+  if (lines.length > 50 || new Set(lines.map(line => line?.id)).size !== lines.length) {
+    return NextResponse.json({ error: "Please refresh your cart." }, { status: 400 });
+  }
 
   // Coerced to exactly the known keys before validation, so neither extra
   // fields nor oversized strings can reach the stored snapshot.
@@ -52,20 +58,34 @@ export async function POST(request: Request) {
   // Quantities are validated before any catalogue lookup.
   const wanted: Array<{ id: string; qty: number }> = [];
   for (const line of lines) {
-    const qty = Math.floor(Number(line.qty));
-    if (!Number.isFinite(qty) || qty < 1 || qty > 50) {
+    const qty = line?.qty;
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 50) {
       return NextResponse.json({ error: "Invalid quantity." }, { status: 400 });
     }
-    if (typeof line.id !== "string" || !line.id) {
+    if (typeof line.id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(line.id)) {
       return NextResponse.json({ error: "A product in your cart is no longer available." }, { status: 400 });
     }
     wanted.push({ id: line.id, qty });
   }
 
+  const db = adminDb();
+  if (body.preview !== true && (typeof body.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(body.requestId))) {
+    return NextResponse.json({ error: "Refresh checkout and try again." }, { status: 400 });
+  }
+  const requestId = body.requestId;
+  const requestKey = createHash("sha256").update(JSON.stringify([user.uid, body.requestId])).digest("hex");
+  const fingerprint = createHash("sha256").update(JSON.stringify([wanted, address, body.couponCode, body.expectedTotal])).digest("hex");
+  const attempt = db.collection("checkoutAttempts").doc(requestKey);
+  const previous = body.preview === true ? null : await attempt.get();
+  if (previous?.exists) {
+    if (previous.get("fingerprint") !== fingerprint) return NextResponse.json({ error: "Checkout changed. Refresh and retry." }, { status: 409 });
+    return NextResponse.json(previous.get("response"));
+  }
+
   // Prices and stock come from the Firestore catalogue — the same records the
   // admin panel writes — read live and uncached. Any price the browser sends is
   // a claim to be checked, never an input.
-  let found;
+  let found: Awaited<ReturnType<typeof getProductsByIds>>;
   try {
     found = await getProductsByIds(wanted.map((line) => line.id));
   } catch {
@@ -77,8 +97,10 @@ export async function POST(request: Request) {
 
   const items: OrderItem[] = [];
   for (const line of wanted) {
-    const product = found.get(line.id)!;
+    const product = found.get(line.id);
+    if (!product) return NextResponse.json({ error: "Product unavailable." }, { status: 409 });
     const unitPrice = rupeesToPaise(effectivePrice(product));
+    if (!Number.isSafeInteger(unitPrice) || unitPrice <= 0) return NextResponse.json({ error: "Invalid product price." }, { status: 409 });
     // Name and SKU are snapshotted here; editing the product later cannot
     // change what this order says was bought or what it cost.
     items.push({
@@ -110,7 +132,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Prices have changed. Please review your cart and try again." }, { status: 409 });
   }
 
-  const db = adminDb();
   const ref = db.collection(ORDERS_COLLECTION).doc();
   const now = new Date().toISOString();
 
@@ -122,7 +143,7 @@ export async function POST(request: Request) {
     if (free && ((await campaign.get()).get("uses") ?? 0) >= FREE_ORDER_LIMIT) return exhausted();
     return NextResponse.json({ amounts, coupon: applied });
   }
-  if (amounts.total <= 0 && !free) return NextResponse.json({ error: "Invalid order total." }, { status: 400 });
+  if (!requestId || (amounts.total <= 0 && !free)) return NextResponse.json({ error: "Invalid order total." }, { status: 400 });
   let razorpayOrderId: string | null = null;
   if (!free) {
     try {
@@ -141,6 +162,7 @@ export async function POST(request: Request) {
     coupon: applied,
     address,
     phone: user.phoneNumber ?? address.phone ?? "",
+    inventoryState: free ? "sold" : "reserved",
     status: free ? "free" : "created",
     paymentMethod: free ? "coupon" : "razorpay",
     razorpayOrderId,
@@ -155,35 +177,34 @@ export async function POST(request: Request) {
   // Derive identity from the verified token. Delivery contacts are never credentials.
   const customer = db.collection(USERS_COLLECTION).doc(user.uid);
   const checkout = { checkout: { orderId: ref.id, placedAt: now, deliveryName: address.fullName, deliveryPhone: address.phone } };
-  if (free) {
-    if (body.expectedTotal !== 0 || typeof body.requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(body.requestId)) {
-      return NextResponse.json({ error: "Please apply the coupon again." }, { status: 400 });
-    }
-    const claim = campaign.collection("requests").doc(body.requestId);
-    const orderId = await db.runTransaction(async tx => {
-      const previous = await tx.get(claim);
-      if (previous.exists) return previous.get("uid") === user.uid ? previous.get("orderId") : null;
-      const uses = (await tx.get(campaign)).get("uses") ?? 0;
-      if (!Number.isSafeInteger(uses) || uses < 0 || uses >= FREE_ORDER_LIMIT) return null;
+  const response = free ? { orderId: ref.id, amount: 0, status: "free" } :
+    { orderId: ref.id, razorpayOrderId, amount: amounts.total, currency: "INR", keyId: razorpayKeyId() };
+  if (free && body.expectedTotal !== 0) return NextResponse.json({ error: "Apply the coupon again." }, { status: 400 });
+  try {
+    const saved = await db.runTransaction(async tx => {
+      const existing = await tx.get(attempt);
+      if (existing.exists) {
+        if (existing.get("fingerprint") !== fingerprint) throw new InventoryConflict();
+        return existing.get("response");
+      }
+      const claim = campaign.collection("requests").doc(requestId);
+      const uses = free ? (await tx.get(campaign)).get("uses") ?? 0 : 0;
+      if (free && (!Number.isSafeInteger(uses) || uses < 0 || uses >= FREE_ORDER_LIMIT || (await tx.get(claim)).exists)) return null;
+      await inventory(tx, ref, order, free ? "sell" : "reserve");
       tx.create(ref, order);
       tx.set(customer, checkout, { merge: true });
-      tx.create(claim, { uid: user.uid, orderId: ref.id, at: now });
-      tx.set(campaign, { uses: uses + 1 }, { merge: true });
-      return ref.id;
+      tx.create(attempt, { fingerprint, response, at: now });
+      if (free) {
+        tx.create(claim, { uid: user.uid, orderId: ref.id, at: now });
+        tx.set(campaign, { uses: uses + 1 }, { merge: true });
+      }
+      return response;
     });
-    if (!orderId) return exhausted();
-    return NextResponse.json({ orderId, amount: 0, status: "free" });
+    if (!saved) return exhausted();
+    await revalidateCatalog();
+    return NextResponse.json(saved);
+  } catch (error) {
+    if (error instanceof InventoryConflict) return NextResponse.json({ error: "Stock or prices changed. Review your cart." }, { status: 409 });
+    return NextResponse.json({ error: "Could not save checkout. Please retry." }, { status: 503 });
   }
-  const batch = db.batch();
-  batch.create(ref, order);
-  batch.set(customer, checkout, { merge: true });
-  await batch.commit();
-
-  return NextResponse.json({
-    orderId: ref.id,
-    razorpayOrderId,
-    amount: amounts.total,
-    currency: "INR",
-    keyId: razorpayKeyId() ?? null,
-  });
 }

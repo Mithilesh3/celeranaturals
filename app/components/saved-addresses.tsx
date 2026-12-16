@@ -66,12 +66,12 @@ export function SavedAddresses({ enabled }: { enabled: boolean }) {
   };
 
   const save = async () => {
-    if (busy || addressIncomplete(draft)) return;
+    if (!editing || busy || addressIncomplete(draft)) return;
     setBusy(true); setError("");
     try {
       const response = editing === "new"
         ? await api("/api/account/addresses", { method: "POST", body: JSON.stringify({ address: draft, label }) })
-        : await api(`/api/account/addresses/${encodeURIComponent(editing!)}`, { method: "PUT", body: JSON.stringify({ address: draft, label }) });
+        : await api(`/api/account/addresses/${encodeURIComponent(editing)}`, { method: "PUT", body: JSON.stringify({ address: draft, label }) });
       const data = await response.json();
       if (!response.ok) { setError(data.error ?? "Could not save this address."); return; }
       setEditing(null);
@@ -138,7 +138,7 @@ export function SavedAddresses({ enabled }: { enabled: boolean }) {
               </div>
               <address className="order-address">
                 <strong>{entry.fullName}</strong><br />
-                {addressLines(entry).map((line, index) => <span key={`${line}-${index}`}>{line}<br /></span>)}
+                <span style={{ whiteSpace: "pre-line" }}>{addressLines(entry).join("\n")}</span>
                 <span className="order-address__phone">Phone: +91 {entry.phone}</span>
               </address>
               <div className="address-book__actions">

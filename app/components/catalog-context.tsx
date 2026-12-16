@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, createContext, useContext, useMemo } from "react";
 import type { CatalogCategory, StoreProduct } from "../../lib/catalog";
 
 /**
@@ -29,6 +30,18 @@ export function CatalogProvider({
   categories: CatalogCategory[];
   children: React.ReactNode;
 }) {
+  const router = useRouter();
+  useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden && !location.pathname.startsWith("/admin")) router.refresh();
+    };
+    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
+    };
+  }, [router]);
   const value = useMemo<CatalogValue>(() => {
     const byId = new Map(products.map((product) => [product.id, product]));
     const bySlug = new Map(products.map((product) => [product.slug, product]));

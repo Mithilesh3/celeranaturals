@@ -9,7 +9,7 @@ import { useAuth } from "../components/auth-context";
 import { getFirebaseAuth } from "../components/firebase";
 import { useCatalog } from "../components/catalog-context";
 import { buildAmounts, formatINR, rupeesToPaise } from "../../lib/money";
-import { type OrderAddress } from "../../lib/orders";
+import type { OrderAddress } from "../../lib/orders";
 import { AddressFields, EMPTY_ADDRESS, addressIncomplete } from "../components/address-form";
 import { useSavedAddresses } from "../components/saved-addresses";
 
@@ -147,7 +147,7 @@ export default function CheckoutPage() {
       if (!token) { openAuth({ returnTo: "/checkout" }); return; }
       const response = await fetch("/api/orders/create", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ items: cart.map(({id, qty}) => ({id, qty})), couponCode: coupon.trim(), preview: true }),
       });
       const data = await response.json();
@@ -159,6 +159,7 @@ export default function CheckoutPage() {
 
   const addressInvalid = addressIncomplete(address);
 
+  const attempt = useRef({ key: "", id: "" });
   const pay = useCallback(async () => {
     if (inFlight.current || needsApply) return;
     inFlight.current = true;
@@ -171,6 +172,8 @@ export default function CheckoutPage() {
       if (!current) { openAuth({ returnTo: "/checkout" }); return; }
       const idToken = await current.getIdToken();
 
+      const key = JSON.stringify([current.uid, cart, address, payable.total, coupon]);
+      if (attempt.current.key !== key) attempt.current = { key, id: crypto.randomUUID() };
       const createResponse = await fetch("/api/orders/create", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
@@ -178,6 +181,7 @@ export default function CheckoutPage() {
           items: cart.map((row) => ({ id: row.id, qty: row.qty })),
           address,
           expectedTotal: payable.total,
+          requestId: attempt.current.id,
           ...(preview ? { couponCode: coupon.trim(), requestId: preview.requestId } : {}),
         }),
       });
@@ -190,8 +194,8 @@ export default function CheckoutPage() {
       }
 
       if (created.status === "free" && created.amount === 0 && preview && created.orderId) {
-        cart.forEach(row => removeFromCart(row.id));
-        router.replace("/order/" + encodeURIComponent(created.orderId));
+        for (const row of cart) removeFromCart(row.id);
+        router.replace(`/order/${encodeURIComponent(created.orderId)}`);
         return;
       }
       if (payable.total === 0) { setError("Could not confirm the free order."); return; }
@@ -223,6 +227,7 @@ export default function CheckoutPage() {
             });
             const verified = await verifyResponse.json();
             if (!verifyResponse.ok || verified.orderId !== created.orderId) { setWarning("Payment could not be confirmed. Check your orders before retrying."); return; }
+            if (verified.status === "review") { setWarning("Payment received. Stock needs review. Please do not pay again."); return; }
             if (verified.status !== "paid") {
               if (verified.status === "failed") setError("Razorpay reports that this payment failed. Your cart is still available.");
               else setWarning("Payment is still being confirmed. Your cart is untouched; check this order again shortly.");
@@ -230,7 +235,7 @@ export default function CheckoutPage() {
               return;
             }
             // Only a captured and server-verified payment may clear the cart.
-            cart.forEach((row) => removeFromCart(row.id));
+            for (const row of cart) removeFromCart(row.id);
             router.replace(`/order/${verified.orderId}`);
           } catch {
             // The dangerous path: money may have moved but we cannot confirm.
@@ -286,7 +291,7 @@ export default function CheckoutPage() {
                 {Boolean(savedAddresses?.length) && (
                   <fieldset className="address-picker">
                     <legend>Deliver to</legend>
-                    {savedAddresses!.map((entry) => (
+                    {savedAddresses?.map((entry) => (
                       <label key={entry.id} className={`address-picker__option${chosen === entry.id ? " is-chosen" : ""}`}>
                         <input
                           type="radio"
@@ -345,7 +350,7 @@ export default function CheckoutPage() {
                     <p id="coupon-status" className="coupon-field__status" role="status" aria-live="polite">
                       {couponError
                         ? <span className="phone-auth-error">{couponError}</span>
-                        : preview ? "Coupon applied. You save " + formatINR(payable.discount) : "Enter your code and select Apply."}
+                        : preview ? `Coupon applied. You save ${formatINR(payable.discount)}` : "Enter your code and select Apply."}
                     </p>
                   </div>
                 </OrderSummaryCard>

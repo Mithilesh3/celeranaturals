@@ -32,7 +32,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ orde
 
   const ref = adminDb().collection(ORDERS_COLLECTION).doc(orderId);
   const snapshot = await ref.get();
-  if (!snapshot.exists) return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  if (!snapshot.exists || snapshot.get("archived")) return NextResponse.json({ error: "Order not found." }, { status: 404 });
   const order = snapshot.data() as StoredOrder;
 
   // Removing an estimate is allowed: a wrong promise is worse than none.

@@ -26,7 +26,7 @@ function authHeader(): string {
   const id = razorpayKeyId();
   const secret = process.env.RAZORPAY_KEY_SECRET;
   if (!id || !secret) throw new Error("Razorpay is not configured (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).");
-  return "Basic " + Buffer.from(`${id}:${secret}`).toString("base64");
+  return `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`;
 }
 
 export type RazorpayOrder = { id: string; amount: number; currency: string; status: string };

@@ -84,14 +84,17 @@ export function SiteHeader() {
   // it covering the new page. Clicking a menu link already closes the
   // dropdown, but back/forward and in-page links do not go through that
   // handler.
+  const previousPath = useRef(pathname);
   useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
     setMenuOpen(false);
     setCategoriesOpen(false);
   }, [pathname]);
 
   return (
     <>
-      <div className="top-strip" aria-label="Store assurances">
+      <div className="top-strip">
         <div className="top-strip-inner">
           <span>▣ Free Shipping Within Uttar Pradesh</span>
           <span>▢ Secure Payments</span>
@@ -104,11 +107,11 @@ export function SiteHeader() {
             <Image className="logo-badge" src="/assets/images/brand/logo.png" alt="Celera Naturals" width={300} height={300} sizes="50px" priority />
             <div className="brand-title"><strong className="brand-name">CELERA NATURALS</strong><span>By Celera Healthcare</span></div>
           </Link>
-          <form className="mobile-header-search" action="/shop" method="get" role="search">
+          <search className="mobile-header-search"><form action="/shop" method="get">
             <label className="mobile-header-search-label" htmlFor="mobile-product-search">Search products</label>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4" /><path d="m16 16 4.2 4.2" /></svg>
             <input id="mobile-product-search" name="q" type="search" placeholder="Search products…" />
-          </form>
+          </form></search>
           <nav className="nav-links" aria-label="Primary navigation">
             <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className={pathname === "/" ? "active" : ""}>Home</Link>
             <Link href="/shop" aria-current={pathname.startsWith("/shop") || pathname.startsWith("/product") ? "page" : undefined} className={pathname.startsWith("/shop") || pathname.startsWith("/product") ? "active" : ""}>Products</Link>

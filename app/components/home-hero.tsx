@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type TouchEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 /**
@@ -76,7 +77,7 @@ export function HomeHero() {
   const [hovered, setHovered] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [transitionEnabled, setTransitionEnabled] = useState(true);
-  const [interactionTick, setInteractionTick] = useState(0);
+  const [lastInteraction, setLastInteraction] = useState(0);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const animationFrame = useRef<number | null>(null);
   const active = (position - 1 + slides.length) % slides.length;
@@ -99,6 +100,7 @@ export function HomeHero() {
   useEffect(() => {
     if (hovered) return;
     const timer = window.setInterval(() => {
+      if (Date.now() - lastInteraction < AUTO_ADVANCE_MS) return;
       setPosition((current) => {
         const currentSlide = normalizePosition(current);
         if (reducedMotion) return currentSlide >= slides.length ? 1 : currentSlide + 1;
@@ -106,10 +108,10 @@ export function HomeHero() {
       });
     }, AUTO_ADVANCE_MS);
     return () => window.clearInterval(timer);
-  }, [hovered, reducedMotion, interactionTick]);
+  }, [hovered, reducedMotion, lastInteraction]);
 
   const change = (direction: number) => {
-    setInteractionTick((tick) => tick + 1);
+    setLastInteraction(Date.now());
     setPosition((current) => {
       const next = normalizePosition(current) + direction;
       if (!reducedMotion) return next;
@@ -118,7 +120,7 @@ export function HomeHero() {
   };
 
   const goToSlide = (index: number) => {
-    setInteractionTick((tick) => tick + 1);
+    setLastInteraction(Date.now());
     if (index !== active) setPosition(index + 1);
   };
 
@@ -210,7 +212,7 @@ export function HomeHero() {
               key={key}
               aria-hidden={position !== index}
               >
-              <img
+              <Image unoptimized
                 className="home-hero-art"
                 src={slide.src}
                 alt={slide.alt}
@@ -252,7 +254,7 @@ export function HomeHero() {
         * clear both Shop Now hotspots. Below 560px they join the dots in this
         * strip instead — see .home-hero-arrow in main.css.
         */}
-      <div className="home-hero-dots" role="group" aria-label="Choose a banner">
+      <fieldset className="home-hero-dots" aria-label="Choose a banner">
         {slides.map((slide, index) => (
           <button
             className={active === index ? "active" : ""}
@@ -263,7 +265,7 @@ export function HomeHero() {
             key={slide.src}
           />
         ))}
-      </div>
+      </fieldset>
     </section>
   );
 }

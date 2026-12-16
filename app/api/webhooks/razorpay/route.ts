@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
 import { fetchRazorpayPayment, verifyWebhookSignature } from "../../../../lib/razorpay";
 import { ORDERS_COLLECTION, type StoredOrder } from "../../../../lib/orders";
-import { settlement } from "../../../../lib/payment-reconciliation";
+import { settleInventory } from "../../../../lib/inventory";
+import { revalidateCatalog } from "../../../../lib/catalog-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true, ignored: event.event ?? "unknown" });
   }
 
-  let payment;
+  let payment: Awaited<ReturnType<typeof fetchRazorpayPayment>>;
   try {
     payment = await fetchRazorpayPayment(rzpPaymentId);
   } catch {
@@ -61,10 +62,10 @@ export async function POST(request: Request) {
     const snapshot = await tx.get(ref);
     if (!snapshot.exists) return;
     const order = snapshot.data() as StoredOrder;
-    const result = settlement(order, payment, rzpPaymentId, rzpOrderId);
-    if (result?.update) tx.update(ref, result.update);
-    return result?.status;
+    const status = await settleInventory(tx, ref, order, payment, rzpPaymentId, rzpOrderId);
+    return status;
   });
+  await revalidateCatalog();
   if ((event.event === "payment.captured" || event.event === "order.paid") && outcome === "pending") {
     return NextResponse.json({ error: "Capture pending." }, { status: 503 });
   }

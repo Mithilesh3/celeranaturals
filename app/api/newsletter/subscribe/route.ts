@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   let body: { email?: unknown };
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ error: "Malformed request." }, { status: 400 }); }
 
-  if (typeof body.email !== "string") {
+  if (typeof body?.email !== "string") {
     return NextResponse.json({ error: "Enter your email address." }, { status: 400 });
   }
 
@@ -68,7 +68,11 @@ export async function POST(request: Request) {
     // resolve to a single document rather than racing to overwrite each other.
     const alreadySubscribed = await adminDb().runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
-      if (snapshot.exists) return true;
+      if (snapshot.exists) {
+        if (snapshot.get("status") === "subscribed") return true;
+        tx.update(ref, { status: "subscribed", updatedAt: FieldValue.serverTimestamp() });
+        return false;
+      }
       tx.set(ref, {
         email,
         status: "subscribed",

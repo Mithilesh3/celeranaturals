@@ -1,5 +1,6 @@
 "use client";
 
+import { useCatalog } from "./catalog-context";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 export type CartRow = { id: string; qty: number };
@@ -37,13 +38,15 @@ function normalizeCart(value: unknown): CartRow[] {
 }
 
 export function StoreProvider({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { byId } = useCatalog();
   const [cart, setCart] = useState<CartRow[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setCart(normalizeCart(parseStored<unknown>("cn_cart", [])));
-    setWishlist(parseStored<string[]>("cn_wishlist", []));
+    const saved = parseStored<unknown>("cn_wishlist", []);
+    setWishlist(Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === "string"))] : []);
     setReady(true);
   }, []);
 
@@ -59,16 +62,18 @@ export function StoreProvider({ children }: Readonly<{ children: React.ReactNode
     cart,
     wishlist,
     addToCart: (id, qty = 1) => {
+      const limit = Math.min(50, byId.get(id)?.stockQty ?? 0);
+      if (!limit) return;
       const amount = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
       setCart((rows) => rows.some((row) => row.id === id)
-        ? rows.map((row) => row.id === id ? { ...row, qty: row.qty + amount } : row)
-        : [...rows, { id, qty: amount }]);
+        ? rows.map((row) => row.id === id ? { ...row, qty: Math.min(limit, row.qty + amount) } : row)
+        : [...rows, { id, qty: Math.min(limit, amount) }]);
     },
     setQuantity: (id, qty) => setCart((rows) => qty <= 0 ? rows.filter((row) => row.id !== id) : rows.map((row) => row.id === id ? { ...row, qty } : row)),
     removeFromCart: (id) => setCart((rows) => rows.filter((row) => row.id !== id)),
     toggleWishlist: (id) => setWishlist((rows) => rows.includes(id) ? rows.filter((item) => item !== id) : [...rows, id]),
     ready,
-  }), [cart, wishlist, ready]);
+  }), [cart, wishlist, ready, byId]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

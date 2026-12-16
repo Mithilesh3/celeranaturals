@@ -28,7 +28,7 @@ export function serverDetail(error: unknown): string {
   let text = typeof source.message === "string" ? source.message : "";
   const response = source.customData?.serverResponse;
   if (response) {
-    try { text += " " + JSON.stringify(response); } catch { /* circular; message alone is enough */ }
+    try { text += ` ${JSON.stringify(response)}`; } catch { /* circular; message alone is enough */ }
   }
   return text;
 }

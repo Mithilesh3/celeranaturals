@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     request.signal.addEventListener("abort", stop, { once: true });
     unsubscribe = query.onSnapshot(snapshot => {
       const time = snapshot.docs[0]?.updateTime;
-      const version = time ? time.seconds + "-" + time.nanoseconds : "empty";
+      const version = time ? `${time.seconds}-${time.nanoseconds}` : "empty";
       if (version !== previous) finish(Response.json({ version }));
     }, () => finish(new Response(null, { status: 503 })));
   });

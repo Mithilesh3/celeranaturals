@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { signInWithEmailAndPassword } from "firebase/auth";
@@ -225,11 +225,11 @@ export default function AdminPage() {
         setAuthorised(false);
         return;
       }
-      if (!response.ok) { setAuthorised(true); setStatsError((await response.json()).error ?? "Could not load dashboard."); return; }
+      if (!response.ok) { setAuthorised(false); setStatsError((await response.json()).error ?? "Could not load dashboard."); return; }
       setAuthorised(true);
       setStats(await response.json());
     } catch {
-      setAuthorised(true);
+      setAuthorised(false);
       setStatsError("Network problem. Try again.");
     }
   }, []);
@@ -240,14 +240,14 @@ export default function AdminPage() {
   }, [initializing, user, loadStats]);
 
   useEffect(() => {
-    if (!authorised || !user || (view !== "overview" && view !== "customers")) return;
+    if (!authorised || !user || (view !== "overview" && view !== "customers" && view !== "orders")) return;
     const controller = new AbortController();
     let version = "";
     let timer: ReturnType<typeof setTimeout>;
     const watch = async () => {
       let delay = 0;
       try {
-        const response = await authFetch("/api/admin/customers/changes?version=" + version, { signal: controller.signal });
+        const response = await authFetch(`/api/admin/customers/changes?version=${version}`, { signal: controller.signal });
         if (!response.ok) throw new Error();
         if (response.status !== 204) {
           const data = await response.json();
@@ -276,8 +276,9 @@ export default function AdminPage() {
     return (
       <main className="admin-gate">
         <AdminLogo size={64} />
-        <h1>Not authorised</h1>
-        <p>{denial || "This account does not have admin access."}</p>
+        <h1>{statsError ? "Could not check access" : "Not authorised"}</h1>
+        {statsError && <button type="button" onClick={loadStats}>Retry</button>}
+        <p>{statsError || denial || "This account does not have admin access."}</p>
         <p className="admin-gate__who">Signed in as <strong>{user.email ?? "unknown"}</strong></p>
         <div className="admin-gate__actions">
           <button className="store-button store-button-primary" type="button" onClick={async () => { await signOut(); }}>Sign out</button>
@@ -314,12 +315,12 @@ export default function AdminPage() {
               title={item.label}
               onClick={() => { setView(item.id); setNavOpen(false); }}
             >
-              <svg {...navIcon}>{NAV_ICON[item.id]}</svg>
+              <svg {...navIcon} aria-hidden="true">{NAV_ICON[item.id]}</svg>
               <span className="admin-navlabel">{item.label}</span>
             </button>
           ))}
           <button type="button" className="admin-signout" title="Sign Out" onClick={async () => { await signOut(); }}>
-            <svg {...navIcon}>{NAV_ICON.signout}</svg>
+            <svg {...navIcon} aria-hidden="true">{NAV_ICON.signout}</svg>
             <span className="admin-navlabel">Sign Out</span>
           </button>
         </nav>
@@ -331,7 +332,7 @@ export default function AdminPage() {
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           onClick={() => setCollapsed((v) => !v)}
         >
-          <svg {...navIcon}><path d={collapsed ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6"} /></svg>
+          <svg {...navIcon} aria-hidden="true"><path d={collapsed ? "m9 6 6 6-6 6" : "m15 6-6 6 6 6"} /></svg>
           <span className="admin-navlabel">Collapse</span>
         </button>
       </aside>
@@ -341,7 +342,7 @@ export default function AdminPage() {
       <div className="admin-main">
         <header className="admin-header">
           <button className="admin-burger" type="button" aria-label="Open admin navigation" aria-expanded={navOpen} aria-controls="admin-nav" onClick={() => setNavOpen(true)}>
-            <svg {...navIcon}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            <svg {...navIcon} aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <div className="admin-title">
             <nav className="admin-crumb" aria-label="Breadcrumb">
@@ -356,7 +357,7 @@ export default function AdminPage() {
             aria-label="Refresh dashboard data"
             onClick={async () => { setRefreshing(true); try { await loadStats(); setRefreshKey((k) => k + 1); } finally { setRefreshing(false); } }}
           >
-            <svg {...navIcon} className={refreshing ? "is-spinning" : undefined}><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 4v5h-5" /></svg>
+            <svg {...navIcon} aria-hidden="true" className={refreshing ? "is-spinning" : undefined}><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 4v5h-5" /></svg>
             <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
           </button>
           <p className="admin-identity" title={user.email ?? undefined}>{user.email ?? formatPhone(user.phoneNumber)}</p>
@@ -417,7 +418,9 @@ function Orders({ compact = false }: { compact?: boolean }) {
   const [payment, setPayment] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
 
+  const sequence = useRef(0);
   const load = useCallback(async () => {
+    const version = ++sequence.current;
     setRows(null); setError("");
     const params = new URLSearchParams();
     if (cursor) params.set("cursor", cursor);
@@ -425,14 +428,20 @@ function Orders({ compact = false }: { compact?: boolean }) {
     if (search.trim()) params.set("q", search.trim());
     try {
       const response = await authFetch(`/api/admin/orders?${params}`);
+      if (sequence.current !== version) return;
       if (!response.ok) { setError((await response.json()).error ?? "Could not load orders."); setRows([]); return; }
       const data = await response.json();
       setRows(data.orders);
       setNextCursor(data.nextCursor);
-    } catch { setError("Network problem."); setRows([]); }
+    } catch { if (sequence.current === version) { setError("Network problem."); setRows([]); } }
   }, [cursor, payment, search]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const refresh = () => { void load(); };
+    refresh();
+    window.addEventListener("celera-orders-changed", refresh);
+    return () => window.removeEventListener("celera-orders-changed", refresh);
+  }, [load]);
 
   return (
     <section className="admin-card">
@@ -448,6 +457,7 @@ function Orders({ compact = false }: { compact?: boolean }) {
               <option value="all">All payments</option>
               <option value="paid">Paid</option>
               <option value="free">No payment required</option>
+              <option value="pending">Payment processing</option>
               <option value="created">Awaiting payment</option>
               <option value="failed">Failed</option>
               <option value="cancelled">Cancelled</option>
@@ -461,26 +471,28 @@ function Orders({ compact = false }: { compact?: boolean }) {
         : rows.length === 0 ? <p className="admin-state">No orders match this view.</p>
         : (
           <>
-            <div className="admin-table" role="table">
-              <div className="admin-table__head" role="row">
-                <span role="columnheader">Order</span>
-                <span role="columnheader">Date</span>
-                <span role="columnheader">Customer</span>
-                <span role="columnheader">Total</span>
-                <span role="columnheader">Payment</span>
-                <span role="columnheader">Fulfilment</span>
-              </div>
+            <table className="admin-table">
+              <thead><tr className="admin-table__head">
+                <th scope="col">Order</th>
+                <th scope="col">Date</th>
+                <th scope="col">Customer</th>
+                <th scope="col">Total</th>
+                <th scope="col">Payment</th>
+                <th scope="col">Fulfilment</th>
+              </tr></thead>
+              <tbody>
               {rows.map((row) => (
-                <button className="admin-table__row" role="row" key={row.orderId} onClick={() => setSelected(row.orderId)}>
-                  <span role="cell" data-label="Order" className="admin-mono">{row.orderId}</span>
-                  <span role="cell" data-label="Date">{formatIST(row.createdAt)}</span>
-                  <span role="cell" data-label="Customer">{row.customer || "—"}</span>
-                  <span role="cell" data-label="Total">{formatINR(row.total)}</span>
-                  <span role="cell" data-label="Payment"><em className={`status-badge status-badge--${row.payment}`}>{STATUS_LABEL[row.payment]}</em></span>
-                  <span role="cell" data-label="Fulfilment"><em className={`admin-pill admin-pill--${row.fulfilment}`}>{FULFILMENT_LABEL[row.fulfilment]}</em></span>
-                </button>
+                <tr className="admin-table__row admin-table__order" key={row.orderId}>
+                  <td data-label="Order" className="admin-mono"><button type="button" className="admin-order-link" onClick={() => setSelected(row.orderId)}>{row.orderId}</button></td>
+                  <td data-label="Date">{formatIST(row.createdAt)}</td>
+                  <td data-label="Customer">{row.customer || "—"}</td>
+                  <td data-label="Total">{formatINR(row.total)}</td>
+                  <td data-label="Payment"><em className={`status-badge status-badge--${row.payment}`}>{STATUS_LABEL[row.payment]}</em></td>
+                  <td data-label="Fulfilment"><em className={`admin-pill admin-pill--${row.fulfilment}`}>{FULFILMENT_LABEL[row.fulfilment]}</em></td>
+                </tr>
               ))}
-            </div>
+              </tbody>
+            </table>
             {!compact && (
               <div className="admin-pager">
                 <button className="store-button store-button-secondary" type="button" disabled={!cursor} onClick={() => setCursor(null)}>First page</button>
@@ -655,7 +667,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
     ...(reason.trim() ? [] : ["A reason for the change is required."]),
   ];
 
-  const locked = !!order && !couponCoversOrder(order) && order.paymentMethod !== "cod" && (order?.status !== "paid" || !order.paymentVerified);
+  const locked = order?.inventoryState === "review" || !!order && !couponCoversOrder(order) && order.paymentMethod !== "cod" && (order?.status !== "paid" || !order.paymentVerified);
   const addressEditable = order
     ? !["shipped", "delivered", "cancelled"].includes(order.fulfilment)
     : false;
@@ -754,7 +766,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                     <p className="admin-note">Address details unavailable for this order.</p>
                   ) : (
                     <address className="order-address">
-                      {addressLines(order.address).map((line, index) => <span key={`${line}-${index}`}>{line}<br /></span>)}
+                      <span style={{ whiteSpace: "pre-line" }}>{addressLines(order.address).join("\n")}</span>
                     </address>
                   )}
 
@@ -764,8 +776,8 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
 
                   {Boolean(order.addressHistory?.length) && (
                     <ol className="admin-history admin-history--address">
-                      {order.addressHistory!.map((event, index) => (
-                        <li key={`${event.at}-${index}`}>
+                      {order.addressHistory?.map((event) => (
+                        <li key={JSON.stringify(event)}>
                           <strong>Address changed</strong>
                           <span>{formatIST(event.at)} · {eventActor(event)}</span>
                           <em>{event.reason}</em>
@@ -856,8 +868,8 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
 
                 {Boolean(order.fulfilmentHistory?.length) && (
                   <ol className="admin-history">
-                    {order.fulfilmentHistory!.map((event, index) => (
-                      <li key={`${event.at}-${index}`}>
+                    {order.fulfilmentHistory?.map((event) => (
+                      <li key={JSON.stringify(event)}>
                         <strong>{FULFILMENT_LABEL[event.status]}</strong>
                         <span>{formatIST(event.at)} · {eventActor(event)}</span>
                         {event.note && <em>{event.note}</em>}
@@ -877,7 +889,7 @@ function OrderDetail({ orderId, onClose, onUpdated }: { orderId: string; onClose
                     <h4>Delivery status — currently {deliveryStageLabel(order.fulfilment)}</h4>
                   </div>
 
-                  {locked && <p className="admin-note">Delivery unlocks after payment verification.</p>}
+                  {locked && <p className="admin-note">{order.inventoryState === "review" ? "Payment received. Stock needs review before dispatch." : "Delivery unlocks after payment verification."}</p>}
                   <div className="admin-stages" role="radiogroup" aria-label="Delivery stage">
                     {DELIVERY_STAGES.map((entry, index) => {
                       if (entry.key === "confirmed") return null;
@@ -968,7 +980,9 @@ function Subscribers() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
 
+  const sequence = useRef(0);
   const load = useCallback(async () => {
+    const version = ++sequence.current;
     setRows(null); setError("");
     const params = new URLSearchParams();
     if (cursor) params.set("cursor", cursor);
@@ -976,16 +990,17 @@ function Subscribers() {
     if (search.trim()) params.set("q", search.trim());
     try {
       const response = await authFetch(`/api/admin/subscribers?${params}`);
+      if (sequence.current !== version) return;
       if (!response.ok) { setError((await response.json()).error ?? "Could not load subscribers."); setRows([]); return; }
       const data = await response.json();
       setRows(data.subscribers); setNextCursor(data.nextCursor);
-    } catch { setError("Network problem."); setRows([]); }
+    } catch { if (sequence.current === version) { setError("Network problem."); setRows([]); } }
   }, [cursor, status, search]);
 
   useEffect(() => { void load(); }, [load]);
 
   const exportCsv = async () => {
-    const response = await authFetch(`/api/admin/subscribers?format=csv${status !== "all" ? `&status=${status}` : ""}`);
+    const response = await authFetch(`/api/admin/subscribers?format=csv&q=${encodeURIComponent(search)}${status !== "all" ? `&status=${status}` : ""}`);
     if (!response.ok) { setError("Export failed."); return; }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -1017,20 +1032,22 @@ function Subscribers() {
         : rows.length === 0 ? <p className="admin-state">No subscribers match this view.</p>
         : (
           <>
-            <div className="admin-table admin-table--subs" role="table">
-              <div className="admin-table__head" role="row">
-                <span role="columnheader">Email</span><span role="columnheader">Status</span>
-                <span role="columnheader">Source</span><span role="columnheader">Subscribed</span>
-              </div>
+            <table className="admin-table admin-table--subs">
+              <thead><tr className="admin-table__head">
+                <th scope="col">Email</th><th scope="col">Status</th>
+                <th scope="col">Source</th><th scope="col">Subscribed</th>
+              </tr></thead>
+              <tbody>
               {rows.map((row) => (
-                <div className="admin-table__row" role="row" key={row.email}>
-                  <span role="cell" data-label="Email" className="admin-break">{row.email}</span>
-                  <span role="cell" data-label="Status"><em className="admin-pill admin-pill--confirmed">{row.status}</em></span>
-                  <span role="cell" data-label="Source">{row.source || "—"}</span>
-                  <span role="cell" data-label="Subscribed">{row.createdAt ? formatIST(row.createdAt) : "—"}</span>
-                </div>
+                <tr className="admin-table__row" key={row.email}>
+                  <td data-label="Email" className="admin-break">{row.email}</td>
+                  <td data-label="Status"><em className="admin-pill admin-pill--confirmed">{row.status}</em></td>
+                  <td data-label="Source">{row.source || "—"}</td>
+                  <td data-label="Subscribed">{row.createdAt ? formatIST(row.createdAt) : "—"}</td>
+                </tr>
               ))}
-            </div>
+              </tbody>
+            </table>
             <div className="admin-pager">
               <button className="store-button store-button-secondary" type="button" disabled={!cursor} onClick={() => setCursor(null)}>First page</button>
               <button className="store-button store-button-secondary" type="button" disabled={!nextCursor} onClick={() => setCursor(nextCursor)}>Next page</button>

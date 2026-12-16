@@ -9,7 +9,7 @@ import { useCatalog } from "./catalog-context";
 import { imageSrc, type StoreProduct } from "../../lib/catalog";
 
 type Product = StoreProduct;
-const money = (amount: number) => "₹" + new Intl.NumberFormat("en-IN").format(amount);
+const money = (amount: number) => `₹${new Intl.NumberFormat("en-IN").format(amount)}`;
 
 // The source photos are framed inconsistently: the two JPEGs run nearly edge to
 // edge while the PNGs carry 25-32% baked-in white margin, so identical CSS boxes
@@ -67,7 +67,7 @@ export function ProductCard({ product, showFeedback = false, showDiscountBadge =
         {/* Only rendered when real review data exists. A product added through
             the admin panel has none, and none is invented for it. */}
         {product.rating !== null && (
-          <div className="commerce-product-rating" aria-label={`${product.rating} out of 5 stars`}>
+          <div className="commerce-product-rating" role="img" aria-label={`${product.rating} out of 5 stars`}>
             <span aria-hidden="true">{"★".repeat(Math.round(product.rating))}</span>
             <span>{product.rating.toFixed(1)} ({product.reviewCount})</span>
           </div>

@@ -1,3 +1,4 @@
+import { imageSrc } from "../../lib/catalog";
 import Image from "next/image";
 import { formatINR } from "../../lib/money";
 import type { Amounts } from "../../lib/money";
@@ -42,7 +43,7 @@ export function OrderSummaryCard({
           <li className="summary-item" key={line.id}>
             <span className="summary-item__media">
               {line.image
-                ? <Image src={`/${line.image}`} alt="" width={1200} height={1200} sizes="56px" />
+                ? <Image src={imageSrc(line.image)} unoptimized={line.image.startsWith("http")} alt="" width={1200} height={1200} sizes="56px" />
                 : <span className="summary-item__placeholder" aria-hidden="true">◦</span>}
               <span className="summary-item__qty" aria-hidden="true">{line.qty}</span>
             </span>

@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en">
       <body suppressHydrationWarning>
-        <script dangerouslySetInnerHTML={{ __html: pageModeScript }} />
+        <script>{pageModeScript}</script>
         <AuthProvider>
           <CatalogProvider products={products} categories={categories}>
             <StoreProvider>

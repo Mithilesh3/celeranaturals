@@ -136,9 +136,14 @@
 .admin-table--subs .admin-table__head, .admin-table--subs .admin-table__row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.7fr) minmax(0, 0.8fr) minmax(0, 1fr); }
 .admin-table__head { padding: 0 0.7rem 0.5rem; border-bottom: 1px solid var(--border-hairline); color: var(--store-muted); font-size: 0.72rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
 .admin-table__row { width: 100%; padding: 0.7rem; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--store-ink); font: inherit; font-size: 0.82rem; text-align: left; }
-button.admin-table__row { cursor: pointer; }
-button.admin-table__row:hover { border-color: var(--border-hairline); background: var(--surface-canvas); }
-button.admin-table__row:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.3); outline-offset: -2px; }
+table.admin-table { width: 100%; border-spacing: 0; }
+.admin-table > thead, .admin-table > tbody { display: grid; min-width: 0; gap: 0.3rem; }
+.admin-table th, .admin-table td { min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
+.admin-table__order { position: relative; }
+.admin-order-link { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.admin-order-link::after { content: ""; position: absolute; inset: 0; }
+.admin-table__order:hover { border-color: var(--border-hairline); background: var(--surface-canvas); }
+.admin-table__order:focus-within { outline: 3px solid rgba(8, 129, 102, 0.3); outline-offset: -2px; }
 .admin-mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.78rem; overflow-wrap: anywhere; }
 .admin-break { overflow-wrap: anywhere; }
 
@@ -196,8 +201,8 @@ button.admin-table__row:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.3
   /* Rows become stacked cards; a six-column grid is unusable this narrow. */
   .admin-table__head { display: none; }
   .admin-table__row { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 0.3rem; border-color: var(--border-hairline); background: var(--surface-card); }
-  .admin-table__row > span { display: flex; justify-content: space-between; gap: 1rem; }
-  .admin-table__row > span::before { content: attr(data-label); color: var(--store-muted); font-size: 0.72rem; font-weight: 650; }
+  .admin-table__row > :is(span, td) { display: flex; justify-content: space-between; gap: 1rem; }
+  .admin-table__row > :is(span, td)::before { content: attr(data-label); color: var(--store-muted); font-size: 0.72rem; font-weight: 650; }
   .admin-drawer__panel { width: 100%; }
 }
 

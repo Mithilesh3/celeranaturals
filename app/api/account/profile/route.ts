@@ -30,7 +30,8 @@ export async function GET(request: Request) {
       adminAuth().getUser(user.uid),
       adminDb().collection(USERS_COLLECTION).doc(user.uid).get(),
     ]);
-    const contactPhone = typeof stored.data()?.contactPhone === "string" ? stored.data()!.contactPhone : null;
+    const phone = stored.data()?.contactPhone;
+    const contactPhone = typeof phone === "string" ? phone : null;
     return NextResponse.json({
       profile: {
         uid: record.uid,

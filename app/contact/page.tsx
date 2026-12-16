@@ -61,7 +61,7 @@ const icons = {
 function Icon({ name }: { name: keyof typeof icons }) {
   return (
     <span className="contact-card__icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" focusable="false">
         {icons[name]}
       </svg>
     </span>

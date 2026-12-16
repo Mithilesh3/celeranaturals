@@ -47,8 +47,8 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
         }
         if (cancelled) return;
         if (revision === 0 && ["created", "pending", "failed"].includes(data.order.status) && token) {
-          void fetch("/api/orders/" + encodeURIComponent(orderId), {
-            method: "POST", headers: { Authorization: "Bearer " + token },
+          void fetch(`/api/orders/${encodeURIComponent(orderId)}`, {
+            method: "POST", headers: { Authorization: `Bearer ${token}` },
           }).then(response => { if (response.ok && !cancelled) refresh(n => n + 1); }).catch(() => {});
         }
         setOrder(data.order as CustomerOrder);
@@ -86,8 +86,8 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
   }
 
   const paid = order.status === "paid";
-  const confirmed = paid || order.status === "free";
-  const failed = order.status === "failed" || order.status === "cancelled";
+  const confirmed = order.fulfilment !== "cancelled" && order.fulfilment !== "pending" && (paid || order.status === "free");
+  const failed = order.fulfilment === "cancelled" || order.status === "failed" || order.status === "cancelled";
   // Images are looked up for presentation only; names and prices stay snapshotted.
   const summaryLines: SummaryLine[] = order.items.map((item) => ({
     id: item.id,
@@ -102,7 +102,7 @@ export default function OrderPage({ params }: { params: Promise<{ orderId: strin
       <div className="store-container">
         <section className={`order-hero order-hero--${confirmed ? "paid" : failed ? "failed" : "pending"}`}>
           <span className="order-hero__mark" aria-hidden="true">{confirmed ? "✓" : failed ? "!" : "…"}</span>
-          <h1>{order.fulfilment === "cancelled" ? "Order cancelled" : confirmed ? "Order confirmed" : STATUS_LABEL[order.status]}</h1>
+          <h1>{order.fulfilment === "cancelled" ? "Order cancelled" : confirmed ? "Order confirmed" : paid ? "Payment received — awaiting confirmation" : STATUS_LABEL[order.status]}</h1>
           <p>
             {order.fulfilment === "cancelled" ? "This order was cancelled." : order.status === "free" ? "Your coupon covered the full order. No payment was required." : paid ? "Thank you. We have received your payment."
               : failed ? "Payment was not confirmed. Check your account before retrying."

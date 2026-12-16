@@ -297,7 +297,7 @@ body:has(main.site-redesign) .mobile-menu { background: var(--surface-card); }
 .account-menu__item svg { width: 16px; height: 16px; flex: 0 0 16px; color: var(--store-green); }
 .account-menu__item:hover { background: #f0f6f0; color: #145b3a; }
 .account-menu__item:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.3); outline-offset: -2px; }
-.account-menu__divider { display: block; height: 1px; margin: 0.3rem 0.2rem; background: var(--border-hairline); }
+.account-menu__divider { border: 0; display: block; height: 1px; margin: 0.3rem 0.2rem; background: var(--border-hairline); }
 .account-menu__item--signout { color: #9a4c4c; }
 .account-menu__item--signout svg { color: #9a4c4c; }
 .account-menu__item--signout:hover { background: #f9eded; color: #843f3f; }
@@ -1436,7 +1436,7 @@ a.contact-card__value:focus-visible { outline: 3px solid rgba(8, 129, 102, 0.32)
 .newsletter-status.is-done { color: #bdf0cf; font-weight: 650; }
 .newsletter-status.is-error { color: #ffd4d4; font-weight: 650; }
 .newsletter-consent { margin: 0.5rem 0 0; color: #cfe3d6; font-size: 0.74rem; line-height: 1.55; }
-.newsletter-consent a { color: #e8f6ec; text-decoration: underline; }
+.newsletter-consent a { display: inline-flex; align-items: center; min-height: 32px; color: #e8f6ec; text-decoration: underline; }
 .newsletter-card .newsletter input:disabled,
 .newsletter-card .newsletter button:disabled { opacity: 0.65; cursor: not-allowed; }
 
@@ -2496,3 +2496,28 @@ body[data-page="home"] main a.about-product-tile:hover span { text-decoration: u
 .profile-stages span { border-top: 3px solid var(--border-hairline); padding-top: .45rem; overflow-wrap: anywhere; }
 .profile-stages .reached { border-color: var(--store-green); color: var(--store-green); font-weight: 700; }
 @media (max-width: 480px) { .profile-stages { grid-template-columns: 1fr; } .profile-stages span { border-top: 0; border-left: 3px solid var(--border-hairline); padding: .15rem .5rem; } }
+
+/* Keep compact navigation and product links usable on touch screens. */
+.home-category-item h3 a, .product-service-notes a, .page-head .store-text-link,
+.site-footer .footer-links a, .nav-links > a, .store-breadcrumb a,
+.catalog-breadcrumb a, .store-page-heading .store-text-link,
+.home-category-heading .home-category-all-link, .section-head .section-link,
+.contact-card a.contact-card__value, .ab-section__head a.store-text-link,
+.commerce-product-title a, .shop-product-card__title a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.home-hero-slide .home-hero-shop-link { min-height: 32px; }
+.home-hero-dots button { min-width: 32px; min-height: 32px; }
+.catalog-filter-option { min-height: 36px; }
+.catalog-filter-option input[type="radio"] {
+  height: 32px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.auth-backdrop { position: absolute; inset: 0; border: 0; background: transparent; }
+.mobile-header-search > form { display: contents; }
+fieldset:is(.otp-boxes, .catalog-view-toggle, .home-hero-dots) { min-inline-size: 0; margin: 0; border: 0; }
+fieldset:is(.otp-boxes, .catalog-view-toggle) { padding: 0; }

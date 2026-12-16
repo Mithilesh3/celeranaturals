@@ -56,8 +56,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ prod
       return NextResponse.json({ error: `The slug "${input.slug}" is already used by another product.` }, { status: 409 });
     }
 
-    const ok = await updateProduct(productId, input);
-    if (!ok) return NextResponse.json({ error: "Product not found." }, { status: 404 });
+    const ok = await updateProduct(productId, input, (body as { expectedUpdatedAt?: string }).expectedUpdatedAt ?? existing.updatedAt);
+    if (!ok) return NextResponse.json({ error: "Stock is reserved or this product changed. Reload and retry." }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Could not update the product." }, { status: 500 });
@@ -78,13 +78,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Malformed request." }, { status: 400 }); }
 
   const flags: { published?: boolean; archived?: boolean } = {};
-  if (typeof body.published === "boolean") flags.published = body.published;
-  if (typeof body.archived === "boolean") flags.archived = body.archived;
+  if (typeof body?.published === "boolean") flags.published = body.published;
+  if (typeof body?.archived === "boolean") flags.archived = body.archived;
   if (!Object.keys(flags).length) {
     return NextResponse.json({ error: "Nothing to change. Send published or archived." }, { status: 400 });
   }
 
   try {
+    if (flags.published) {
+      const product = await getProductForAdmin(productId);
+      if (!product) return NextResponse.json({ error: "Product not found." }, { status: 404 });
+      if (flags.archived ?? product.archived) return NextResponse.json({ error: "Restore before publishing." }, { status: 409 });
+      const categories = await listCategoriesForAdmin();
+      const problems = validateProductInput(normalizeProductInput({ ...product, published: true }),
+        categories.filter(c => c.active).map(c => c.slug));
+      if (problems.length) return NextResponse.json({ error: problems.join(" ") }, { status: 400 });
+    }
     const ok = await setProductFlags(productId, flags);
     if (!ok) return NextResponse.json({ error: "Product not found." }, { status: 404 });
     return NextResponse.json({ ok: true, ...flags });

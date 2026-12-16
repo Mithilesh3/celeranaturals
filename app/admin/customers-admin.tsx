@@ -126,7 +126,7 @@ export function Customers() {
                       {customer.email && <> · {customer.email}</>}
                     </p>
                     <p className="admin-customer__dates">
-                      {customer.orderOnly ? "Order contact · " + whenever(customer.lastOrderAt) : "Joined " + whenever(customer.createdAt) + " · Last sign-in " + whenever(customer.lastSignInAt)}
+                      {customer.orderOnly ? `Order contact · ${whenever(customer.lastOrderAt)}` : `Joined ${whenever(customer.createdAt)} · Last sign-in ${whenever(customer.lastSignInAt)}`}
                       {/* Null means "not recorded yet", which is not the same
                           as zero logins, so it is never shown as a number. */}
                       {customer.signInCount !== null && <> · {customer.signInCount} sign-in{customer.signInCount === 1 ? "" : "s"}</>}
@@ -302,8 +302,8 @@ function CustomerDetailPanel({ uid, onClose, onUpdated }: { uid: string; onClose
 
               {customer.profileHistory.length > 0 && (
                 <ol className="admin-history admin-history--address">
-                  {customer.profileHistory.map((event, index) => (
-                    <li key={`${event.at}-${index}`}>
+                  {customer.profileHistory.map((event) => (
+                    <li key={JSON.stringify(event)}>
                       <strong>Name changed</strong>
                       <span>{formatIST(event.at)} · {event.byEmail ?? event.byUid}</span>
                       <em>{event.reason}</em>
@@ -325,7 +325,7 @@ function CustomerDetailPanel({ uid, onClose, onUpdated }: { uid: string; onClose
                     <li key={String(entry.id)}>
                       <strong>{String(entry.label ?? "Address")}{entry.isDefault ? " · Default" : ""}</strong>
                       <address className="order-address">
-                        {addressLines(entry as never).map((line, index) => <span key={`${line}-${index}`}>{line}<br /></span>)}
+                        <span style={{ whiteSpace: "pre-line" }}>{addressLines(entry as never).join("\n")}</span>
                       </address>
                     </li>
                   ))}

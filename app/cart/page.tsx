@@ -13,7 +13,7 @@ export default function CartPage() {
         {!ready ? <div className="store-empty-state"><p>Loading your cart…</p></div> : cart.length === 0 ? <section className="store-empty-state cart-empty-state"><span className="store-empty-icon" aria-hidden="true">⌑</span><h2>Your cart is empty</h2><p>Find something for your wellness routine and it will appear here.</p><Link className="store-button store-button-primary" href="/shop">Browse products</Link></section> :
           <div className="cart-layout">
             <CartOrderItems />
-            <div className="cart-summary-column"><CartOrderSummary /><Link className="store-button store-button-primary cart-checkout-link" href="/checkout">Review checkout →</Link><p className="cart-checkout-note">Online checkout and payment are not connected yet. No order or payment will be placed.</p></div>
+            <div className="cart-summary-column"><CartOrderSummary /><Link className="store-button store-button-primary cart-checkout-link" href="/checkout">Review checkout →</Link></div>
           </div>}
       </div>
     </main>

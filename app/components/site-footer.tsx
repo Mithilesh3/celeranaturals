@@ -23,6 +23,7 @@ export function SiteFooter() {
           <nav className="footer-social" aria-label="Social media">
             {SOCIAL_LINKS.map(({ name, href, icon }) => (
               <a key={name} className="footer-social-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Celera Healthcare on ${name}`}>
+                <span className="store-sr-only">Celera Healthcare on {name}</span>
                 <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">{icon}</svg>
               </a>
             ))}

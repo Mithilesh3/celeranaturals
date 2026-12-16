@@ -1,5 +1,5 @@
 import { unstable_cache, revalidateTag } from "next/cache";
-import { FieldValue } from "firebase-admin/firestore";
+import { remaining } from "./inventory";
 import { adminDb, isAdminConfigured } from "./firebase-admin";
 import {
   CATEGORIES_COLLECTION, PRODUCTS_COLLECTION, toStoreProduct,
@@ -30,7 +30,7 @@ function db() {
 }
 
 /** Firestore may hold documents written before a field existed; fill the gaps. */
-function hydrate(id: string, data: Record<string, unknown>): CatalogProduct {
+function hydrate(id: string, data: Record<string, unknown>, available = false): CatalogProduct {
   const asList = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
   const image = typeof data.image === "string" ? data.image : "";
   return {
@@ -41,7 +41,7 @@ function hydrate(id: string, data: Record<string, unknown>): CatalogProduct {
     mrp: Number(data.mrp ?? 0),
     salePrice: data.salePrice === null || data.salePrice === undefined ? null : Number(data.salePrice),
     sku: String(data.sku ?? ""),
-    stockQty: Number(data.stockQty ?? 0),
+    stockQty: available ? Math.max(0, remaining(data)) : Number(data.stockQty ?? 0),
     published: data.published === true,
     archived: data.archived === true,
     image,
@@ -58,9 +58,9 @@ function hydrate(id: string, data: Record<string, unknown>): CatalogProduct {
   };
 }
 
-async function readAllProducts(): Promise<CatalogProduct[]> {
+async function readAllProducts(available = false): Promise<CatalogProduct[]> {
   const snapshot = await db().collection(PRODUCTS_COLLECTION).get();
-  return snapshot.docs.map((doc) => hydrate(doc.id, doc.data()));
+  return snapshot.docs.map((doc) => hydrate(doc.id, doc.data(), available));
 }
 
 async function readAllCategories(): Promise<CatalogCategory[]> {
@@ -92,14 +92,14 @@ async function readAllCategories(): Promise<CatalogCategory[]> {
  */
 export const getPublishedProducts = unstable_cache(
   async (): Promise<StoreProduct[]> => {
-    const products = await readAllProducts();
+    const products = await readAllProducts(true);
     return products
       .filter((product) => product.published && !product.archived)
       .map(toStoreProduct)
       .sort((a, b) => a.name.localeCompare(b.name));
   },
   ["catalog-published-products"],
-  { tags: [CATALOG_TAG] },
+  { tags: [CATALOG_TAG], revalidate: 30 },
 );
 
 export const getActiveCategories = unstable_cache(
@@ -126,7 +126,8 @@ export async function getProductsByIds(ids: string[]): Promise<Map<string, Catal
   const snapshots = await db().getAll(...refs);
   const found = new Map<string, CatalogProduct>();
   for (const snapshot of snapshots) {
-    if (snapshot.exists) found.set(snapshot.id, hydrate(snapshot.id, snapshot.data()!));
+    const data = snapshot.data();
+    if (data) found.set(snapshot.id, hydrate(snapshot.id, data, true));
   }
   return found;
 }
@@ -141,7 +142,8 @@ export const listCategoriesForAdmin = readAllCategories;
 
 export async function getProductForAdmin(id: string): Promise<CatalogProduct | null> {
   const snapshot = await db().collection(PRODUCTS_COLLECTION).doc(id).get();
-  return snapshot.exists ? hydrate(snapshot.id, snapshot.data()!) : null;
+  const data = snapshot.data();
+  return data ? hydrate(snapshot.id, data) : null;
 }
 
 /** Slugs are the public URL key, so they must stay unique across the catalogue. */
@@ -167,13 +169,13 @@ export async function createProduct(input: ProductInput): Promise<string> {
   return ref.id;
 }
 
-export async function updateProduct(id: string, input: ProductInput): Promise<boolean> {
+export async function updateProduct(id: string, input: ProductInput, version: string): Promise<boolean> {
   const ref = db().collection(PRODUCTS_COLLECTION).doc(id);
   const snapshot = await ref.get();
-  if (!snapshot.exists) return false;
-  // Only the editable fields are written: rating, reviewCount, createdAt and
-  // archived are not settable through the product form.
-  await ref.update({ ...input, updatedAt: new Date().toISOString() });
+  if (!snapshot.exists || !snapshot.updateTime) return false;
+  if (snapshot.get("updatedAt") !== version ||
+      remaining({ ...snapshot.data(), stockQty: input.stockQty }) < 0) return false;
+  await ref.update({ ...input, updatedAt: new Date().toISOString() }, { lastUpdateTime: snapshot.updateTime });
   await revalidateCatalog();
   return true;
 }
@@ -184,7 +186,7 @@ export async function setProductFlags(
 ): Promise<boolean> {
   const ref = db().collection(PRODUCTS_COLLECTION).doc(id);
   const snapshot = await ref.get();
-  if (!snapshot.exists) return false;
+  if (!snapshot.exists || !snapshot.updateTime) return false;
   const update: Record<string, unknown> = { updatedAt: new Date().toISOString() };
   if (flags.published !== undefined) update.published = flags.published;
   if (flags.archived !== undefined) {
@@ -193,13 +195,13 @@ export async function setProductFlags(
     // silently reappear on the storefront.
     if (flags.archived) update.published = false;
   }
-  await ref.update(update);
+  await ref.update(update, { lastUpdateTime: snapshot.updateTime });
   await revalidateCatalog();
   return true;
 }
 
 /**
- * Decrements stock for a completed order, inside the caller's transaction.
+ * Preview only. The checkout transaction rechecks stock.
  * Returns the per-id shortfall so the caller can reject before taking money.
  */
 export function stockShortfalls(
@@ -250,7 +252,7 @@ export async function upsertCategory(category: Omit<CatalogCategory, "id"> & { i
 export async function setCategoryActive(id: string, active: boolean): Promise<boolean> {
   const ref = db().collection(CATEGORIES_COLLECTION).doc(id);
   const snapshot = await ref.get();
-  if (!snapshot.exists) return false;
+  if (!snapshot.exists || !snapshot.updateTime) return false;
   await ref.update({ active });
   await revalidateCatalog();
   return true;

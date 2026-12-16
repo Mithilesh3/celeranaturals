@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ProductCard } from "../components/product-card";
 import { useCatalog } from "../components/catalog-context";
 
-const MAX_PRICE = 2000;
+
 const PAGE_SIZE = 6;
 const money = (amount: number) => new Intl.NumberFormat("en-IN").format(amount);
 
@@ -13,11 +13,13 @@ export function ShopClient({ initialCategory, initialSearch }: { initialCategory
   // Published products only; the provider is fed from the same Firestore
   // repository the admin panel writes to.
   const { products, categories } = useCatalog();
+  const MAX_PRICE = Math.max(2000, ...products.map(p => Math.ceil(p.price / 25) * 25));
   const validCategory = categories.some((item) => item.slug === initialCategory) ? initialCategory : "all";
   const [category, setCategory] = useState(validCategory);
   const [availability, setAvailability] = useState("all");
   const [minPrice, setMinPrice] = useState(0);
-  const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
+  const [priceLimit, setMaxPrice] = useState<number | null>(null);
+  const maxPrice = priceLimit ?? MAX_PRICE;
   const [sort, setSort] = useState("featured");
   const [query, setQuery] = useState(initialSearch);
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -27,7 +29,7 @@ export function ShopClient({ initialCategory, initialSearch }: { initialCategory
   const filteredProducts = useMemo(() => {
     const term = query.trim().toLowerCase();
     const list = products.filter((product) => {
-      const matchesTerm = !term || [product.name, product.shortDescription, product.category].some((value) => value.toLowerCase().includes(term));
+      const matchesTerm = !term || [product.name, product.shortDescription, product.category, product.sku].some((value) => value.toLowerCase().includes(term));
       return matchesTerm && (category === "all" || product.category === category) &&
         (availability === "all" || product.availability === availability) &&
         product.price >= minPrice && product.price <= maxPrice;
@@ -46,7 +48,7 @@ export function ShopClient({ initialCategory, initialSearch }: { initialCategory
   const categoryCount = (slug: string) => slug === "all" ? products.length : products.filter((product) => product.category === slug).length;
 
   const reset = () => {
-    setCategory("all"); setAvailability("all"); setMinPrice(0); setMaxPrice(MAX_PRICE);
+    setCategory("all"); setAvailability("all"); setMinPrice(0); setMaxPrice(null);
     setSort("featured"); setQuery(""); setPage(1);
   };
 
@@ -63,7 +65,7 @@ export function ShopClient({ initialCategory, initialSearch }: { initialCategory
               <p className="catalog-total-count">{products.length} products in the Celera Naturals range</p>
             </div>
           </div>
-          <div className="catalog-trust-strip" aria-label="Shopping assurances">
+          <div className="catalog-trust-strip">
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v6c0 5-3.4 8-8 10-4.6-2-8-5-8-10V6l8-3Z" /><path d="m8.5 12 2.2 2.2 4.8-5" /></svg>100% Genuine Products</span>
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h13v11H2zM15 10h4l3 3v5h-7z" /><circle cx="6.5" cy="19" r="1.5" /><circle cx="18.5" cy="19" r="1.5" /></svg>Safe &amp; Secure Checkout</span>
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3" /><path d="M5 21v-2a7 7 0 0 1 14 0v2M4 21h16M19 4l2 2-2 2" /></svg>Doctor Recommended</span>
@@ -96,10 +98,10 @@ export function ShopClient({ initialCategory, initialSearch }: { initialCategory
               <div className="catalog-results-controls">
                 <label className="catalog-search-field" htmlFor="shop-search"><span aria-hidden="true">⌕</span><input id="shop-search" type="search" placeholder="Search products" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /></label>
                 <label className="catalog-sort" htmlFor="sort-select"><span>Sort by</span><select id="sort-select" value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="featured">Featured</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="rating">Top rated</option></select></label>
-                <div className="catalog-view-toggle" role="group" aria-label="Product layout">
+                <fieldset className="catalog-view-toggle" aria-label="Product layout">
                   <button type="button" className={view === "grid" ? "is-active" : ""} aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg></button>
                   <button type="button" className={view === "list" ? "is-active" : ""} aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10"/><circle cx="3.5" cy="5" r=".6"/><circle cx="3.5" cy="10" r=".6"/><circle cx="3.5" cy="15" r=".6"/></svg></button>
-                </div>
+                </fieldset>
               </div>
             </div>
             <button className="store-button store-button-secondary catalog-filter-trigger" type="button" aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={() => setFiltersOpen(true)}>Filters</button>

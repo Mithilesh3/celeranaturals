@@ -53,7 +53,7 @@ function addOrder(entry: OrderAggregate, order: StoredOrder, id: string) {
 // Only server-assigned UIDs associate purchases. A shipping phone is not identity proof.
 function orderOnlySummary(entry: OrderAggregate): CustomerSummary {
   return {
-    uid: "order:" + entry.latestId, orderOnly: true, name: entry.deliveryName || null,
+    uid: `order:${entry.latestId}`, orderOnly: true, name: entry.deliveryName || null,
     contactPhone: entry.deliveryPhone || null, phone: null, email: null, createdAt: null,
     lastSignInAt: null, signInCount: null, firstSignInAt: null, lastSignInProvider: null,
     disabled: false, orderCount: entry.orderCount, successfulOrderCount: entry.successfulOrderCount,
@@ -73,7 +73,7 @@ export async function aggregateOrdersByUser(): Promise<{ map: Map<string, OrderA
   for await (const doc of snapshot) {
     const order = doc.data() as StoredOrder;
     if (order.archived) continue;
-    const key = order.userId ? "uid:" + order.userId : "guest:" + doc.id;
+    const key = order.userId ? `uid:${order.userId}` : `guest:${doc.id}`;
     const entry = map.get(key) ?? emptyAggregate();
     addOrder(entry, order, doc.id);
     map.set(key, entry);
@@ -130,7 +130,7 @@ function adminEmails(): Set<string> {
   );
 }
 
-function excluded(record: UserRecord, staff: Set<string>) {
+export function excluded(record: UserRecord, staff = adminEmails()) {
   const claims = record.customClaims;
   return staff.has(record.email?.trim().toLowerCase() ?? "") || claims?.admin === true ||
     claims?.staff === true || ["admin", "staff"].includes(String(claims?.role).toLowerCase()) ||
@@ -166,7 +166,7 @@ export async function listCustomers(): Promise<{
   const customers: CustomerSummary[] = [];
   for (const record of records) {
     if (excluded(record, staff)) continue;
-    const key = "uid:" + record.uid;
+    const key = `uid:${record.uid}`;
     customers.push(toSummary(record, aggregates.get(key) ?? emptyAggregate(), profiles.get(record.uid)));
     aggregates.delete(key);
   }

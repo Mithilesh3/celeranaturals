@@ -1,5 +1,6 @@
 import { fetchRazorpayOrderPayments, fetchRazorpayPayment, razorpayKeyId } from "../../../../lib/razorpay";
-import { settlement } from "../../../../lib/payment-reconciliation";
+import { settleInventory } from "../../../../lib/inventory";
+import { revalidateCatalog } from "../../../../lib/catalog-server";
 import { NextResponse } from "next/server";
 import { requireUser } from "../../../../lib/auth-server";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
@@ -19,7 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   if (typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(orderId)) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
-  let snapshot;
+  let snapshot: FirebaseFirestore.DocumentSnapshot;
   try {
     snapshot = await adminDb().collection(ORDERS_COLLECTION).doc(orderId).get();
   } catch {
@@ -31,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
   // Another user's order is indistinguishable from one that does not exist.
   if (stored.userId !== user.uid) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  let order;
+  let order: ReturnType<typeof toCustomerOrder>;
   try {
     const validStatuses = ["free", "created", "pending", "paid", "failed", "cancelled"];
     const amounts = stored.amounts as unknown as Record<string, unknown> | undefined;
@@ -84,9 +85,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
     await db.runTransaction(async tx => {
       const current = (await tx.get(ref)).data() as StoredOrder | undefined;
       if (!current || current.userId !== user.uid) return;
-      const result = settlement(current, payment, id, gateway);
-      if (result?.status === "paid" && result.update) tx.update(ref, result.update);
+      await settleInventory(tx, ref, current, payment, id, gateway);
     });
+    await revalidateCatalog();
     return new NextResponse(null, { status: 204 });
   } catch {
     return new NextResponse(null, { status: 503 });

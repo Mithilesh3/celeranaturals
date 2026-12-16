@@ -124,7 +124,7 @@ export function currentStageKey(status: FulfilmentStatus): DeliveryStageKey | nu
 export function deliveryStageLabel(status: FulfilmentStatus): string {
   if (status === "cancelled") return "Cancelled";
   const key = currentStageKey(status);
-  return key ? DELIVERY_STAGES.find((entry) => entry.key === key)!.label : "Awaiting confirmation";
+  return DELIVERY_STAGES.find((entry) => entry.key === key)?.label ?? "Awaiting confirmation";
 }
 
 export const stageTargetIndex = (stage: DeliveryStageKey) =>

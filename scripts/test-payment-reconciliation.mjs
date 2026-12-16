@@ -79,6 +79,7 @@ const db = { collection: () => ({ doc: () => ({}) }), runTransaction: fn => fn({
   update: (_, patch) => { stored = { ...stored, ...patch }; },
 }) };
 const admin = load("app/api/admin/orders/[orderId]/route.ts", {
+  "../../../../../lib/catalog-server": { revalidateCatalog: async () => {} },
   "next/server": { NextResponse: Response },
   "firebase-admin/firestore": { FieldValue: { arrayUnion: event => [...stored.fulfilmentHistory, event] } },
   "../../../../../lib/orders": orders, "../../../../../lib/fulfilment": stages,
@@ -151,3 +152,34 @@ assert.deepEqual([buyer.successfulOrderCount,buyer.totalSpent,buyer.pendingCount
 assert.equal(buyers.filter(row => row.uid === "registered").length,1);
 assert.equal(buyers.filter(row => row.uid === "order:guestExample").length,1);
 console.log("Guest isolation, staff buyer, registered UID, free, failed, pending and archived orders passed");
+
+const stock = load("lib/inventory.ts", {
+  "./catalog": { PRODUCTS_COLLECTION: "products" },
+  "./payment-reconciliation": rules,
+});
+const sku = { id: "test" };
+const reference = { id: "first", firestore: { collection: () => ({ doc: () => sku }) } };
+let product = { published: true, mrp: 125, stockQty: 1 };
+let checkout = { ...order, items: [{ id: sku.id, qty: 1, unitPrice: 12500 }], inventoryState: "reserved" };
+const tx = {
+  getAll: async () => [{ ref: sku, id: sku.id, data: () => product }],
+  update: (ref, patch) => {
+    if (ref === sku) product = { ...product, ...patch };
+    else checkout = { ...checkout, ...patch };
+  },
+};
+await stock.inventory(tx, reference, checkout, "reserve");
+assert.equal(stock.remaining(product), 0);
+assert.equal(stock.remaining(product, reference.id), 1);
+await assert.rejects(stock.inventory(tx, { ...reference, id: "second" }, checkout, "reserve"), stock.InventoryConflict);
+const settleStock = () => stock.settleInventory(tx, reference, checkout, payment, payment.id, payment.order_id);
+assert.equal(await settleStock(), "paid");
+assert.equal(await settleStock(), "paid");
+assert.equal(product.stockQty, 0);
+assert.equal(checkout.inventoryState, "sold");
+checkout = { ...order, items: checkout.items, inventoryState: "released" };
+assert.equal(await settleStock(), "review");
+assert.equal(await settleStock(), "review");
+assert.equal(checkout.fulfilment, "pending");
+assert.equal(product.stockQty, 0);
+console.log("Stock reservation, duplicate settlement and late capture passed");

@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     const digits = query.replace(/\D/g, "");
     const matched = query
       ? group.filter((customer) =>
-          customer.uid.toLowerCase() === "order:" + query ||
+          customer.uid.toLowerCase() === `order:${query}` ||
           (customer.name ?? "").toLowerCase().includes(query) ||
           (customer.email ?? "").toLowerCase().includes(query) ||
           (digits.length >= 3 && (customer.phone ?? customer.contactPhone ?? "").replace(/\D/g, "").includes(digits)))

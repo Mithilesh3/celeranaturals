@@ -51,7 +51,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ orde
   try {
     const outcome = await db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
-      if (!snapshot.exists) return { http: 404 as const, error: "Order not found." };
+      if (!snapshot.exists || snapshot.get("archived")) return { http: 404 as const, error: "Order not found." };
       const order = snapshot.data() as StoredOrder;
 
       const state = currentFulfilment(order.fulfilment);

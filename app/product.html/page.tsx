@@ -7,5 +7,5 @@ export default async function LegacyProductDetail({ searchParams }: { searchPara
   if (!slug) notFound();
   const product = await getPublishedProductBySlug(slug).catch(() => null);
   if (!product) notFound();
-  redirect("/product/" + product.slug);
+  redirect(`/product/${product.slug}`);
 }

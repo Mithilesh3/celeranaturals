@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
 
-const LENGTH = 6;
+const positions = ["first", "second", "third", "fourth", "fifth", "sixth"];
+const LENGTH = positions.length;
 
 /**
  * Six single-character boxes behaving as one logical field: type to advance,
@@ -65,10 +66,10 @@ export function OtpInput({
   };
 
   return (
-    <div className="otp-boxes" role="group" aria-label="6-digit verification code">
-      {Array.from({ length: LENGTH }, (_, index) => (
+    <fieldset className="otp-boxes" aria-label="6-digit verification code">
+      {positions.map((position, index) => (
         <input
-          key={index}
+          key={position}
           ref={(element) => { refs.current[index] = element; }}
           type="text"
           inputMode="numeric"
@@ -89,6 +90,6 @@ export function OtpInput({
           }}
         />
       ))}
-    </div>
+    </fieldset>
   );
 }

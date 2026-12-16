@@ -44,7 +44,7 @@ export default async function HomePage() {
       <HomeHero />
 
       <section className="home-trust-wrap" aria-label="Celera Naturals quality standards"><div className="container home-trust-panel">
-        {assurances.map(({ title, copy, icon }) => <div className="home-trust-item" key={title}><span className="home-trust-icon" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false">{icon}</svg></span><div><h3>{title}</h3><p>{copy}</p></div></div>)}
+        {assurances.map(({ title, copy, icon }) => <div className="home-trust-item" key={title}><span className="home-trust-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 32 32" focusable="false">{icon}</svg></span><div><h3>{title}</h3><p>{copy}</p></div></div>)}
       </div></section>
 
       <section className="section home-categories-wrap home-category-circles" aria-labelledby="home-category-title"><div className="container">
@@ -55,7 +55,7 @@ export default async function HomePage() {
           </div>
           <Link className="home-category-all-link" href="/shop">View all categories <span aria-hidden="true">→</span></Link>
         </header>
-        <div className="home-category-grid" role="region" aria-label="Browse wellness categories" tabIndex={0}>{categories.map((category) => {
+        <section className="home-category-grid" aria-label="Browse wellness categories">{categories.map((category) => {
           const href = `/shop?category=${category.slug}`;
           return <article className="home-category-item" key={category.id}>
             <Link className="home-category-image-link" href={href} aria-label={`Explore ${category.name} products`}><span className="home-category-image-frame"><Image src={categoryCutouts[category.id] ?? `/${category.image}`} alt={category.name} width={1254} height={1254} sizes="(max-width: 520px) 112px, (max-width: 1024px) 148px, 170px" loading="lazy" /></span></Link>
@@ -63,7 +63,7 @@ export default async function HomePage() {
             <p>{category.description}</p>
             <Link className="home-category-explore" href={href}><span>Explore Products</span><span className="home-category-arrow" aria-hidden="true">→</span></Link>
           </article>;
-        })}</div>
+        })}</section>
       </div></section>
 
       <section className="section section-soft home-products-wrap home-featured-products"><div className="container"><div className="section-head section-head-row"><div><span className="home-featured-eyebrow">Celera Healthcare · Wellness essentials</span><h2 className="section-title">Featured Products</h2></div><Link className="section-link" href="/shop">View all products →</Link></div><div className="commerce-product-grid home-featured-grid">{featuredProducts.map((product) => <ProductCard key={product.id} product={product} showFeedback showDiscountBadge showBuyNow />)}</div></div></section>
@@ -76,7 +76,7 @@ export default async function HomePage() {
           <li><span aria-hidden="true">✓</span>Clear ingredient and usage information</li>
           <li><span aria-hidden="true">✓</span>Support for order and product questions</li>
         </ul>
-        <div className="home-about-actions"><Link className="btn btn-secondary" href="/about">About Celera Naturals</Link><Link className="home-about-link" href="/shop">Browse all products <span aria-hidden="true">→</span></Link></div></div><div className="story-media reveal home-about-media"><div className="about-stage" aria-label="Celera Naturals product categories">
+        <div className="home-about-actions"><Link className="btn btn-secondary" href="/about">About Celera Naturals</Link><Link className="home-about-link" href="/shop">Browse all products <span aria-hidden="true">→</span></Link></div></div><div className="story-media reveal home-about-media"><div className="about-stage">
         <Link className="about-product-tile" href="/shop?category=psyllium-husk"><Image src="/assets/images/category-cutouts/psyllium-husk.png" alt="Psyllium Husk product" width={1254} height={1254} sizes="(max-width: 768px) 40vw, 220px" loading="lazy" /><span>Psyllium Husk</span></Link>
         <Link className="about-product-tile" href="/shop?category=vitamins-minerals"><Image src="/assets/images/category-cutouts/vitamins-minerals.png" alt="Vitamins and Minerals products" width={1254} height={1254} sizes="(max-width: 768px) 40vw, 220px" loading="lazy" /><span>Vitamins &amp; Minerals</span></Link>
         <Link className="about-product-tile" href="/shop?category=probiotics"><Image src="/assets/images/category-cutouts/probiotics.png" alt="Probiotic products" width={1254} height={1254} sizes="(max-width: 768px) 40vw, 220px" loading="lazy" /><span>Probiotics</span></Link>
@@ -85,7 +85,7 @@ export default async function HomePage() {
 
       <section className="section section-deep promo-wrap"><div className="container"><div className="banner reveal home-support-banner"><span className="pill" style={{ background: "rgba(255,255,255,0.2)", color: "#fff" }}>Support and Policies</span><h2 className="section-title banner-title">Need help with products, orders or shipping?</h2><p style={{ margin: 0, color: "#d8eced", maxWidth: "60ch" }}>Contact details and policy links are available across the website for quick assistance and order clarity.</p><div><Link className="btn btn-ghost" href="/contact">Contact Support</Link></div></div></div></section>
 
-      <section className="section section-beige testimonials-wrap home-testimonials-wrap"><div className="container"><div className="section-head"><h2 className="section-title">Customer Feedback</h2></div><div className="testimonial-grid">{testimonials.map((item) => <article className="testimonial-line reveal" key={item.id}><div className="rating" aria-label={`${item.rating} out of 5 stars`}>{"★".repeat(item.rating)}</div><p>{item.review}</p><strong>{item.name}</strong></article>)}</div></div></section>
+      <section className="section section-beige testimonials-wrap home-testimonials-wrap"><div className="container"><div className="section-head"><h2 className="section-title">Customer Feedback</h2></div><div className="testimonial-grid">{testimonials.map((item) => <article className="testimonial-line reveal" key={item.id}><div className="rating" role="img" aria-label={`${item.rating} out of 5 stars`}>{"★".repeat(item.rating)}</div><p>{item.review}</p><strong>{item.name}</strong></article>)}</div></div></section>
 
       <section className="section faq-wrap home-faq-wrap"><div className="container"><div className="section-head"><h2 className="section-title">Frequently Asked Questions</h2></div><div className="list-page-grid">{faq.map((item) => <details className="faq-item reveal" key={item.q}><summary>{item.q}</summary><p>{item.a}</p></details>)}</div></div></section>
 

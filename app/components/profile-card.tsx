@@ -87,27 +87,27 @@ export function ProfileCard({ enabled }: { enabled: boolean }) {
       <h2 id="acc-profile" className="panel__heading">Profile</h2>
 
       {profile === null && !failed ? <p className="panel__hint">Loading your profile…</p>
-        : failed ? <p className="panel__hint">Could not load your profile right now. Please try again shortly.</p>
+        : failed || !profile ? <p className="panel__hint">Could not load your profile right now. Please try again shortly.</p>
         : (
           <>
             <dl className="detail-list">
-              <div><dt>Name</dt><dd>{profile!.name ?? "Not set"}</dd></div>
+              <div><dt>Name</dt><dd>{profile.name ?? "Not set"}</dd></div>
               {/* The verified number and the self-declared one are shown as
                   separate facts; a typed number is never presented as verified. */}
-              {profile!.phone && (
-                <div><dt>Mobile number</dt><dd>{formatCustomerPhone(profile!.phone)} <small className="profile-verified">Verified</small></dd></div>
+              {profile.phone && (
+                <div><dt>Mobile number</dt><dd>{formatCustomerPhone(profile.phone)} <small className="profile-verified">Verified</small></dd></div>
               )}
               <div>
-                <dt>{profile!.phone ? "Alternate mobile" : "Mobile number"}</dt>
+                <dt>{profile.phone ? "Alternate mobile" : "Mobile number"}</dt>
                 <dd>
-                  {profile!.contactPhone ? `+91 ${profile!.contactPhone.slice(0, 5)} ${profile!.contactPhone.slice(5)}` : "Not provided"}
-                  {profile!.contactPhone && <small className="profile-unverified">Not verified</small>}
+                  {profile.contactPhone ? `+91 ${profile.contactPhone.slice(0, 5)} ${profile.contactPhone.slice(5)}` : "Not provided"}
+                  {profile.contactPhone && <small className="profile-unverified">Not verified</small>}
                 </dd>
               </div>
-              <div><dt>Email</dt><dd>{profile!.email ?? "Not provided"}</dd></div>
-              <div><dt>Sign-in method</dt><dd>{(profile!.providers ?? []).map(providerLabel).join(", ") || "Not available"}</dd></div>
-              <div><dt>Member since</dt><dd>{profile!.createdAt ? formatIST(profile!.createdAt) : "Not available"}</dd></div>
-              <div><dt>Last sign-in</dt><dd>{profile!.lastSignInAt ? formatIST(profile!.lastSignInAt) : "Not available"}</dd></div>
+              <div><dt>Email</dt><dd>{profile.email ?? "Not provided"}</dd></div>
+              <div><dt>Sign-in method</dt><dd>{(profile.providers ?? []).map(providerLabel).join(", ") || "Not available"}</dd></div>
+              <div><dt>Member since</dt><dd>{profile.createdAt ? formatIST(profile.createdAt) : "Not available"}</dd></div>
+              <div><dt>Last sign-in</dt><dd>{profile.lastSignInAt ? formatIST(profile.lastSignInAt) : "Not available"}</dd></div>
             </dl>
 
             {saved && <p className="panel__hint" role="status">{saved}</p>}
@@ -128,7 +128,7 @@ export function ProfileCard({ enabled }: { enabled: boolean }) {
                   {name.trim() && problem && <small className="phone-auth-error">{problem}</small>}
                 </label>
                 <label className="checkout-field" htmlFor="profile-contact-phone">
-                  <span>{profile!.phone ? "Alternate mobile number" : "Mobile number"}</span>
+                  <span>{profile.phone ? "Alternate mobile number" : "Mobile number"}</span>
                   <div className="phone-auth-field">
                     <span className="phone-auth-prefix" aria-hidden="true">+91</span>
                     <input
@@ -161,9 +161,9 @@ export function ProfileCard({ enabled }: { enabled: boolean }) {
               <button
                 className="store-button store-button-secondary panel__action"
                 type="button"
-                onClick={() => { setName(profile!.name ?? ""); setContactPhone(profile!.contactPhone ?? ""); setSaved(""); setError(""); setEditing(true); }}
+                onClick={() => { setName(profile.name ?? ""); setContactPhone(profile.contactPhone ?? ""); setSaved(""); setError(""); setEditing(true); }}
               >
-                {profile!.name ? "Edit name" : "Add your name"}
+                {profile.name ? "Edit name" : "Add your name"}
               </button>
             )}
             <p className="panel__hint">

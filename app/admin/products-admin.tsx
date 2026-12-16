@@ -31,7 +31,7 @@ async function api(path: string, init: RequestInit = {}) {
   });
 }
 
-const rupees = (amount: number) => "₹" + new Intl.NumberFormat("en-IN").format(amount);
+const rupees = (amount: number) => `₹${new Intl.NumberFormat("en-IN").format(amount)}`;
 
 type StorageStatus = { available: true; bucket: string } | { available: false; reason: string; setup: string[] };
 
@@ -165,7 +165,7 @@ export function Products() {
                     <p className="admin-product__meta">
                       {categories.find((c) => c.slug === product.category)?.name ?? (product.category || "No category")}
                       {product.sku && <> · SKU {product.sku}</>}
-                      <> · /{product.slug}</>
+                       · /{product.slug}
                     </p>
                     <p className="admin-product__price">
                       <strong>{rupees(price)}</strong>
@@ -262,7 +262,7 @@ function ProductForm({
     setBusy(true); setError("");
     try {
       const response = product
-        ? await api(`/api/admin/products/${product.id}`, { method: "PUT", body: JSON.stringify({ product: payload }) })
+        ? await api(`/api/admin/products/${product.id}`, { method: "PUT", body: JSON.stringify({ product: payload, expectedUpdatedAt: product.updatedAt }) })
         : await api("/api/admin/products", { method: "POST", body: JSON.stringify({ product: payload }) });
       const data = await response.json();
       if (!response.ok) { setError(data.error ?? "Could not save the product."); return; }

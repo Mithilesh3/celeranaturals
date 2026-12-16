@@ -144,7 +144,7 @@ export type ProductBadge = (typeof PRODUCT_BADGES)[number];
 export const ALLOWED_IMAGE_HOSTS = ["images.unsplash.com", "firebasestorage.googleapis.com", "storage.googleapis.com"];
 
 export function isValidImageRef(value: unknown): value is string {
-  if (typeof value !== "string" || !value.trim()) return false;
+  if (typeof value !== "string" || value.length > 2048 || value !== value.trim() || !value.trim()) return false;
   const ref = value.trim();
   if (ref.startsWith("assets/images/")) return !ref.includes("..");
   try {
@@ -188,9 +188,9 @@ const strList = (value: unknown, max: number) =>
 /** Rupees, whole numbers only. Paise are not modelled anywhere in this store. */
 function money(value: unknown): number | null {
   const amount = typeof value === "string" ? Number(value.trim()) : value;
-  if (typeof amount !== "number" || !Number.isFinite(amount)) return null;
+  if (typeof amount !== "number" || !Number.isSafeInteger(amount)) return null;
   if (amount < 0 || amount > 1_000_000) return null;
-  return Math.round(amount);
+  return amount;
 }
 
 /** Coerces untrusted input to exactly the known fields. Never spread a body. */
@@ -198,9 +198,9 @@ export function normalizeProductInput(input: unknown): ProductInput {
   const raw = (input ?? {}) as Record<string, unknown>;
   const name = str(raw.name, 160);
   const stock = money(raw.stockQty);
-  const sale = raw.salePrice === null || raw.salePrice === "" || raw.salePrice === undefined ? null : money(raw.salePrice);
-  const images = strList(raw.images, 8).filter(isValidImageRef);
-  const image = isValidImageRef(raw.image) ? str(raw.image, 300) : images[0] ?? "";
+  const sale = raw.salePrice === null || raw.salePrice === "" || raw.salePrice === undefined ? null : money(raw.salePrice) ?? -1;
+  const images = Array.isArray(raw.images) ? raw.images.filter(isValidImageRef).slice(0, 8) : [];
+  const image = isValidImageRef(raw.image) ? raw.image : images[0] ?? "";
   return {
     name,
     slug: slugify(str(raw.slug, 80) || name),
@@ -240,6 +240,7 @@ export function validateProductInput(input: ProductInput, categorySlugs: string[
   if (!input.image) problems.push("A product image is required.");
   // Publishing has a higher bar than saving a draft: a live product with no
   // description reads as broken to a customer.
+  if (input.published && (input.salePrice ?? input.mrp) <= 0) problems.push("Published products need a positive price.");
   if (input.published && !input.shortDescription) {
     problems.push("A short description is required before a product can be published.");
   }

@@ -20,7 +20,7 @@ function AuthBrand() {
   return (
     <div className="auth-brand">
       <span className="auth-brand__mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
           <path d="M27.7 4.3C16.3 3.6 7.3 7.9 5.5 16.1c-1.1 5 2.6 9.4 7.1 8.4 8.2-1.8 12.5-10.8 12-20.2Z" />
           <path d="M4.3 28.2c4.6-7.4 10.1-12.7 18.2-17.3" />
         </svg>
@@ -65,7 +65,7 @@ export function AuthModal() {
     closeAuth();
     if (pending?.kind === "addToCart") addToCart(pending.productId, pending.qty);
     if (pending?.kind === "checkout") { router.push("/checkout"); return; }
-    if (returnTo) router.push(returnTo);
+    if (returnTo || !pending) router.push(returnTo || "/account");
   }, [intent, closeAuth, addToCart, router]);
 
   // Reset to a clean state each time the dialog opens. Email + password is the
@@ -83,17 +83,16 @@ export function AuthModal() {
   // A signed-in user with a complete profile never sees the flow.
   useEffect(() => {
     if (isAuthOpen && user && !needsProfile && atEntryStep) {
-      closeAuth();
-      router.push("/account");
+      completeSession();
     }
-  }, [isAuthOpen, user, needsProfile, atEntryStep, closeAuth, router]);
+  }, [isAuthOpen, user, needsProfile, atEntryStep, completeSession]);
 
   // Once Firebase reports a session, move to the name step or finish. Google
   // and email/password both resolve while the entry step is on screen.
   useEffect(() => {
     if (!isAuthOpen || !user) return;
     if (needsProfile) setStep("name");
-  }, [isAuthOpen, user, needsProfile, completeSession]);
+  }, [isAuthOpen, user, needsProfile]);
 
   // Escape to close, and a focus trap so Tab cannot leave the dialog.
   useEffect(() => {
@@ -216,7 +215,8 @@ export function AuthModal() {
   if (!isAuthOpen) return null;
 
   return (
-    <div className="auth-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAuth(); }}>
+    <div className="auth-overlay">
+      <button className="auth-backdrop" type="button" aria-label="Dismiss sign in" tabIndex={-1} onClick={closeAuth} />
       <div
         className="auth-dialog"
         role="dialog"

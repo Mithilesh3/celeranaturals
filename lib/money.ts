@@ -7,7 +7,7 @@ export type Paise = number;
 export const rupeesToPaise = (rupees: number): Paise => Math.round(rupees * 100);
 
 export const formatINR = (paise: Paise): string =>
-  "₹" + new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(paise / 100);
+  `₹${new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(paise / 100)}`;
 
 /** Shipping and tax are currently zero; both are explicit so the schema is stable. */
 export const SHIPPING_PAISE: Paise = 0;

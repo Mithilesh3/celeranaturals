@@ -3,7 +3,8 @@ import { requireUser } from "../../../../lib/auth-server";
 import { adminDb, isAdminConfigured } from "../../../../lib/firebase-admin";
 import { fetchRazorpayPayment, isRazorpayConfigured, verifyPaymentSignature } from "../../../../lib/razorpay";
 import { ORDERS_COLLECTION, type StoredOrder } from "../../../../lib/orders";
-import { settlement } from "../../../../lib/payment-reconciliation";
+import { settleInventory } from "../../../../lib/inventory";
+import { revalidateCatalog } from "../../../../lib/catalog-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   if (!verifyPaymentSignature(rzpOrderId, rzpPaymentId, signature)) {
     return NextResponse.json({ error: "Payment verification failed." }, { status: 400 });
   }
-  let payment;
+  let payment: Awaited<ReturnType<typeof fetchRazorpayPayment>>;
   try {
     payment = await fetchRazorpayPayment(rzpPaymentId);
   } catch {
@@ -56,12 +57,12 @@ export async function POST(request: Request) {
       if (order.razorpayOrderId !== rzpOrderId) {
         return { http: 400 as const, error: "Payment does not belong to this order." };
       }
-      const result = settlement(order, payment, rzpPaymentId, rzpOrderId);
-      if (!result) return { http: 409, error: "Payment cannot be confirmed for this order." };
-      if (result.update) tx.update(ref, result.update);
-      return { http: 200, orderId, status: result.status };
+      const status = await settleInventory(tx, ref, order, payment, rzpPaymentId, rzpOrderId);
+      if (!status) return { http: 409, error: "Payment cannot be confirmed for this order." };
+      return { http: 200, orderId, status };
     });
 
+    await revalidateCatalog();
     if ("error" in outcome) return NextResponse.json({ error: outcome.error }, { status: outcome.http });
     return NextResponse.json({ orderId: outcome.orderId, status: outcome.status });
   } catch {

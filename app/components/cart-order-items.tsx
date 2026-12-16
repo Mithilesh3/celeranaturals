@@ -10,7 +10,7 @@ import { useStore } from "./store-context";
 
 function CartItemImage({ row }: { row: CartDisplayRow }) {
   const [failed, setFailed] = useState(false);
-  if (failed || !row.product) return <span className="cart-item-image cart-image-fallback" aria-label="Product image unavailable">Image unavailable</span>;
+  if (failed || !row.product) return <span className="cart-item-image cart-image-fallback">Image unavailable</span>;
   return <Link className="cart-item-image" href={`/product/${row.product.slug}`}>
     <Image src={imageSrc(row.product.image)} unoptimized={row.product.image.startsWith("http")} alt={row.product.name} width={1200} height={1200} sizes="132px" onError={() => setFailed(true)} />
   </Link>;
@@ -39,10 +39,10 @@ export function CartOrderItems({ readOnly = false }: { readOnly?: boolean }) {
           <h2><Link href={`/product/${product.slug}`}>{product.name}</Link></h2>
           <p className="cart-item-unit-price">{formatMoney(product.price)} <span>each</span></p>
           <p className={`cart-item-stock${available ? " is-available" : " is-unavailable"}`}>{available ? "In stock" : "Currently unavailable"}</p>
-          {!readOnly && <div className="cart-quantity-control" aria-label={`Quantity for ${product.name}`}>
+          {!readOnly && <div className="cart-quantity-control">
             <button type="button" aria-label={`Decrease quantity of ${product.name}`} onClick={() => setQuantity(id, qty - 1)} disabled={qty <= 1}>−</button>
             <output aria-label="Quantity">{qty}</output>
-            <button type="button" aria-label={`Increase quantity of ${product.name}`} onClick={() => setQuantity(id, qty + 1)} disabled={!available}>+</button>
+            <button type="button" aria-label={`Increase quantity of ${product.name}`} onClick={() => setQuantity(id, qty + 1)} disabled={!available || qty >= Math.min(50, product.stockQty)}>+</button>
           </div>}
           {readOnly && <p className="cart-item-quantity">Quantity: {qty}</p>}
         </div>
@@ -66,8 +66,8 @@ export function CartOrderSummary({ compact = false }: { compact?: boolean }) {
     <p className="store-eyebrow">Summary</p><h2>Order summary</h2>
     <div className="cart-summary-line"><span>Subtotal at list price</span><strong>{formatMoney(totals.subtotal)}</strong></div>
     <div className="cart-summary-line"><span>Product discounts</span><strong>{totals.discount ? `−${formatMoney(totals.discount)}` : formatMoney(0)}</strong></div>
-    <div className="cart-summary-line"><span>Shipping</span><span>Not calculated</span></div>
+    <div className="cart-summary-line"><span>Shipping</span><span>Free</span></div>
     <div className="cart-summary-total"><span>Product total</span><strong>{formatMoney(totals.productTotal)}</strong></div>
-    <p className="cart-checkout-note">Shipping and final payable amount cannot be calculated until a supported checkout is configured.</p>
+    <p className="cart-checkout-note">Apply coupons at checkout.</p>
   </aside>;
 }

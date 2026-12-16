@@ -80,7 +80,7 @@ export async function recordSignIn(user: VerifiedUser): Promise<SignInOutcome> {
 export async function getCustomerProfile(uid: string): Promise<CustomerProfileRecord | null> {
   const snapshot = await adminDb().collection(USERS_COLLECTION).doc(uid).get();
   if (!snapshot.exists) return null;
-  const data = snapshot.data()!;
+  const data = snapshot.data() ?? {};
   // The document also carries addresses metadata and profileHistory; a record
   // that has never seen a sign-in simply has no sign-in fields.
   if (data.signInCount === undefined && data.lastAuthAt === undefined) return null;
@@ -107,7 +107,7 @@ export async function getCustomerProfiles(uids: string[]): Promise<Map<string, C
     const snapshots = await db.getAll(...refs);
     for (const snapshot of snapshots) {
       if (!snapshot.exists) continue;
-      const data = snapshot.data()!;
+      const data = snapshot.data() ?? {};
 
       found.set(snapshot.id, {
         uid: snapshot.id,

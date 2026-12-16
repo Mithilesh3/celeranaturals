@@ -22,4 +22,4 @@ export function calculateCartTotals(rows: CartDisplayRow[]) {
   return { subtotal, discount, shipping: null as number | null, productTotal };
 }
 
-export const formatMoney = (amount: number) => "₹" + new Intl.NumberFormat("en-IN").format(amount);
+export const formatMoney = (amount: number) => `₹${new Intl.NumberFormat("en-IN").format(amount)}`;
