@@ -2131,42 +2131,30 @@ body[data-page="home"] main > .home-about-wrap {
 }
 
 /* Leadership portraits use the verified source photos from Celera Healthcare's Team page. */
-body[data-page="home"] main > .home-leadership-wrap {
-  padding-block: clamp(1.25rem, 2vw, 2rem);
-  background: #f5f8f5;
-}
-
-.home-leadership-wrap > .container { width: min(1180px, calc(100% - 48px)); }
-.home-leadership-heading { margin-bottom: 1.15rem; text-align: center; }
-.home-leadership-heading .home-featured-eyebrow { margin-bottom: 0.25rem; }
-.home-leadership-heading .section-title { margin: 0; color: #163b2b; }
-.home-leadership-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: clamp(0.9rem, 1.7vw, 1.4rem); }
-.home-leadership-card { min-width: 0; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--surface-card); box-shadow: var(--shadow-card); }
-.home-leadership-photo { aspect-ratio: 1.08 / 1; overflow: hidden; border-radius: 14px 14px 0 0; background: #eef2ee; }
-.home-leadership-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
-.home-leadership-info { padding: 1rem 1.1rem 1.15rem; }
-.home-leadership-info h3 { margin: 0 0 0.25rem; color: #173c30; font-size: 1.12rem; line-height: 1.3; }
-.home-leadership-role { margin: 0 0 0.65rem; color: #bd3024; font-size: 0.9rem; font-weight: 700; }
-.home-leadership-bio { margin: 0; color: #4c5d52; font-size: 0.88rem; line-height: 1.55; }
+.ab-leadership-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: clamp(0.9rem, 1.7vw, 1.4rem); }
+.ab-leadership-card { min-width: 0; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: 15px; background: var(--surface-card); box-shadow: var(--shadow-card); }
+.ab-leadership-photo { aspect-ratio: 1.08 / 1; overflow: hidden; border-radius: 14px 14px 0 0; background: #eef2ee; }
+.ab-leadership-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
+.ab-leadership-info { padding: 1rem 1.1rem 1.15rem; }
+.ab-leadership-info h3 { margin: 0 0 0.25rem; color: #173c30; font-size: 1.12rem; line-height: 1.3; }
+.ab-leadership-role { margin: 0 0 0.65rem; color: #bd3024; font-size: 0.9rem; font-weight: 700; }
+.ab-leadership-bio { margin: 0; color: #4c5d52; font-size: 0.88rem; line-height: 1.55; }
 
 @media (max-width: 760px) {
-  .home-leadership-wrap > .container { width: calc(100% - 28px); }
-  body[data-page="home"] main > .home-leadership-wrap { padding-block: 1.1rem; }
-  .home-leadership-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
-  .home-leadership-info { padding: 0.75rem; }
-  .home-leadership-info h3 { font-size: 1rem; }
-  .home-leadership-bio { font-size: 0.82rem; }
+  .ab-leadership-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+  .ab-leadership-info { padding: 0.75rem; }
+  .ab-leadership-info h3 { font-size: 1rem; }
+  .ab-leadership-bio { font-size: 0.82rem; }
 }
 
 @media (max-width: 560px) {
-  .home-leadership-heading { margin-bottom: 0.8rem; text-align: left; }
-  .home-leadership-grid { grid-template-columns: 1fr; gap: 0.65rem; }
-  .home-leadership-card { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); align-items: stretch; }
-  .home-leadership-photo { min-height: 0; align-self: center; aspect-ratio: 1.08 / 1; border-radius: 14px 0 0 14px; }
-  .home-leadership-photo img { min-height: 0; object-position: center 30%; }
-  .home-leadership-info { padding: 0.7rem 0.75rem; }
-  .home-leadership-role { margin-bottom: 0.35rem; font-size: 0.82rem; }
-  .home-leadership-bio { font-size: 0.76rem; line-height: 1.45; }
+  .ab-leadership-grid { grid-template-columns: 1fr; gap: 0.65rem; }
+  .ab-leadership-card { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); align-items: stretch; }
+  .ab-leadership-photo { min-height: 0; align-self: center; aspect-ratio: 1.08 / 1; border-radius: 14px 0 0 14px; }
+  .ab-leadership-photo img { min-height: 0; object-position: center 30%; }
+  .ab-leadership-info { padding: 0.7rem 0.75rem; }
+  .ab-leadership-role { margin-bottom: 0.35rem; font-size: 0.82rem; }
+  .ab-leadership-bio { font-size: 0.76rem; line-height: 1.45; }
 }
 
 /* ── Delivery tracking ─────────────────────────────────────────────────────

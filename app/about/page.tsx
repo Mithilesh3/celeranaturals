@@ -6,6 +6,27 @@ import { imageSrc } from "../../lib/catalog";
 
 export const metadata: Metadata = { title: "About Us | Celera Naturals", description: "Learn about Celera Naturals and Celera Healthcare." };
 
+const leadershipTeam = [
+  {
+    name: "Neeraj Saxena",
+    role: "Founder MD & CEO",
+    image: "/assets/images/leadership/enhanced/neeraj-saxena.webp",
+    bio: "Served the Industry more than 35 Years primarily in Ethical Sales & Marketing. An inclination towards good rapport building with Key Opinion Leaders and team building. Managing the all-important business operations including new product launches and their scientific promotions.",
+  },
+  {
+    name: "Deepak Bakshi",
+    role: "Founder Director",
+    image: "/assets/images/leadership/enhanced/deepak-bakshi.webp",
+    bio: "Started the career in Pharmaceuticals and now well-established Financial Consultant. Managing the Financial Portfolios. Responsible for the future growth and exploring new avenues with financial health of Co.",
+  },
+  {
+    name: "Sandeep Tandon",
+    role: "Founder Partner",
+    image: "/assets/images/leadership/enhanced/sandeep-tandon.webp",
+    bio: "An expert in OTX Pharma business along with an experience of serving the Big OTC Co at various level including the Country Business Head. Holding the responsibilities of people development and market expansion.",
+  },
+];
+
 /**
  * Transcribed verbatim from the company's official credentials page,
  * https://celerahealthcare.com/certificates.php. Every entry below is a
@@ -151,6 +172,28 @@ export default async function AboutPage() {
               </div>
             ))}
           </dl>
+        </section>
+
+        <section className="ab-section" aria-labelledby="ab-leadership-title">
+          <div className="ab-section__head">
+            <p className="store-eyebrow">The people behind Celera</p>
+            <h2 id="ab-leadership-title">Meet Our Leadership Team</h2>
+          </div>
+          <div className="ab-leadership-grid">
+            {leadershipTeam.map((person) => (
+              <article className="ab-leadership-card" key={person.name}>
+                <div className="ab-leadership-photo">
+                  <Image src={person.image} alt={person.name} width={500} height={480}
+                    sizes="(max-width: 560px) 36vw, (max-width: 760px) 45vw, (max-width: 1200px) 32vw, 380px" />
+                </div>
+                <div className="ab-leadership-info">
+                  <h3>{person.name}</h3>
+                  <p className="ab-leadership-role">{person.role}</p>
+                  <p className="ab-leadership-bio">{person.bio}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
 
         {/* Section C — registrations and compliance */}
